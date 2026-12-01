@@ -505,3 +505,18 @@ button, input, select, textarea, a, .mob-nav-btn, .mob-action-card, .btn-icon, .
     background: transparent !important;
   }
 }
+
+/* Mobile Responsive Refinements for Expense Multi-Items, Fee Rows & Header Pills */
+@media (max-width: 768px) {
+  .expense-item-row {
+    grid-template-columns: 1fr !important;
+    gap: 6px !important;
+  }
+  .fn-additional-fee-row {
+    flex-direction: column !important;
+    align-items: stretch !important;
+  }
+  #header-bursariq-pill {
+    display: none !important;
+  }
+}

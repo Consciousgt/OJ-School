@@ -631,6 +631,7 @@
 
     
     <div class="nav-label">Operations</div>
+    <button data-tab="tutorial"><i class="fas fa-chalkboard-teacher" style="color:#f59e0b"></i> Tutorial &amp; Stakeholders</button>
     <button data-tab="salary"><i class="fas fa-money-check-alt"></i> Staff Payroll</button>
     <button data-tab="stocks" style="position:relative"><i class="fas fa-boxes"></i> Stock Inventory <span id="stock-alert-badge" style="display:none;position:absolute;right:10px;background:#dc2626;color:#fff;font-size:10px;font-weight:700;padding:1px 6px;border-radius:10px">0</span></button>
   
@@ -643,6 +644,17 @@
     <div class="nav-label">System</div>
     <button data-tab="settings"><i class="fas fa-sliders"></i> School Settings</button>
   </nav>
+
+  <!-- Powered by BursarIQ Certified Brand Dock -->
+  <div id="sidebar-bursariq-dock" onclick="OJSchoolsApp.openModal('modal-about-bursariq')" style="margin:8px 12px 10px;padding:10px;background:linear-gradient(180deg, rgba(255,255,255,0.08) 0%, rgba(255,255,255,0.03) 100%);border:1px solid rgba(255,255,255,0.14);border-radius:12px;cursor:pointer;transition:transform .15s">
+    <div style="background:#ffffff;padding:6px 10px;border-radius:8px;display:flex;align-items:center;justify-content:center">
+      <img src="assets/images/bursariq-logo.png" alt="Powered by BursarIQ" style="max-height:22px;width:auto;object-fit:contain;display:block">
+    </div>
+    <div style="margin-top:6px;display:flex;align-items:center;justify-content:space-between;font-size:10px">
+      <span style="display:inline-flex;align-items:center;gap:4px;font-weight:700;color:#34d399"><span style="width:6px;height:6px;border-radius:50%;background:#10b981;display:inline-block"></span>Enterprise Active</span>
+      <span style="font-size:9px;color:#38bdf8;font-weight:700;background:rgba(56,189,248,0.15);padding:1px 6px;border-radius:8px">v2.9 PRO</span>
+    </div>
+  </div>
 
   <div class="sidebar-footer">
     <div class="user-row">
@@ -694,6 +706,13 @@
 <header id="header">
   <button id="sidebar-toggle" aria-label="Open menu"><i class="fas fa-bars"></i></button>
   <h1 id="page-title">System Dashboard</h1>
+
+  <div id="header-bursariq-pill" onclick="OJSchoolsApp.openModal('modal-about-bursariq')" style="display:inline-flex;align-items:center;gap:7px;padding:4px 10px;background:linear-gradient(135deg, #0a192f 0%, #0f172a 100%);border:1px solid rgba(5,150,105,0.4);border-radius:24px;cursor:pointer" title="Powered by BursarIQ Financial Engine">
+    <div style="background:#ffffff;padding:2px 5px;border-radius:5px;display:inline-flex;align-items:center">
+      <img src="assets/images/bursariq-logo.png" alt="BursarIQ" style="height:14px;width:auto;display:block">
+    </div>
+    <span style="font-size:11px;font-weight:700;color:#34d399;white-space:nowrap">BursarIQ</span>
+  </div>
 
   <div id="cloud-sync-badge" class="sync-badge" onclick="OJSchoolsApp.manualCloudSync()" title="Click to sync now">
     <i class="fas fa-cloud"></i>
@@ -876,9 +895,14 @@
   <section id="view-overview" class="tab-section hidden">
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;flex-wrap:wrap;gap:10px">
       <h2 style="font-size:22px;font-weight:900;color:var(--gray-900);font-family:'Outfit',sans-serif">📊 P&L Financial Overview</h2>
-      <button class="btn-primary btn-sm" onclick="OJSchoolsReports.printPLStatement()">
-        <i class="fas fa-print"></i> Print P&L Report
-      </button>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn-secondary btn-sm" onclick="OJSchoolsReports.printOverviewStatement('termly','All')">
+          <i class="fas fa-file-alt"></i> Executive Summary
+        </button>
+        <button class="btn-primary btn-sm" onclick="OJSchoolsReports.printPLStatement()">
+          <i class="fas fa-print"></i> Print P&amp;L Report
+        </button>
+      </div>
     </div>
 
     <div class="ov-cards">
@@ -912,6 +936,31 @@
       <i class="fas fa-balance-scale" style="color:#0284c7"></i> Statement of Income &amp; Expenditure
     </h3>
     <div id="ov-income-expenditure-container"></div>
+
+    <!-- School Database Backup & Disaster Recovery -->
+    <div class="panel" style="margin-top:24px;border-top:3px solid #0284c7">
+      <div class="panel-header">
+        <h3><i class="fas fa-shield-alt" style="color:#0284c7"></i> &nbsp;School Database Backup &amp; Bulk Import</h3>
+        <span style="font-size:11px;color:#64748b">Instant JSON Snapshot &bull; Safe Multi-Device Restoration</span>
+      </div>
+      <div class="panel-body">
+        <p style="font-size:13px;color:var(--gray-600);margin-bottom:14px;line-height:1.6">
+          Download a complete offline snapshot of all OJ Schools records (learners, payments, expenses, payroll, loans, stocks, and tutorial division). Restore on any device or bulk-import fee receipts via CSV.
+        </p>
+        <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center">
+          <button class="btn-primary" onclick="OJSchoolsApp.exportDatabaseBackup()" style="background:#0284c7">
+            <i class="fas fa-download"></i> Download Full Backup (.json)
+          </button>
+          <label class="btn-secondary" style="cursor:pointer;display:inline-flex;align-items:center;gap:6px;margin:0">
+            <i class="fas fa-upload" style="color:#059669"></i> Restore from Backup (.json)
+            <input type="file" id="import-backup-file-input" accept=".json" style="display:none" onchange="OJSchoolsApp.importDatabaseBackup(event)">
+          </label>
+          <button class="btn-secondary" onclick="OJSchoolsApp.openBulkPaymentImport()" style="border-color:#f59e0b;color:#b45309">
+            <i class="fas fa-file-csv" style="color:#f59e0b"></i> Bulk Import Payments (CSV)
+          </button>
+        </div>
+      </div>
+    </div>
   </section>
 
   <!-- ─── LEARNERS ─── -->
@@ -976,38 +1025,74 @@
   <!-- ─── CLEARANCE ─── -->
   <section id="view-clearance" class="tab-section hidden">
     <div class="panel">
-      <div class="panel-header">
-        <h3>Examination Clearance</h3>
-        <div class="filters-bar">
-          <select class="form-control" id="clear-filter-section" style="min-width:170px" onchange="OJSchoolsApp.loadClearance(this.value)">
+      <div class="panel-header" style="flex-wrap:wrap;gap:10px">
+        <div>
+          <h3>Examination Fee Clearance &amp; Debt Reminders</h3>
+          <p style="font-size:12px;color:var(--gray-500);margin-top:2px">Select learners to print 4-per-A4 clearance passes or 7-day fee ultimatum slips, or print entire rosters.</p>
+        </div>
+        <div class="filters-bar" style="flex-wrap:wrap">
+          <button class="btn-primary" style="background:#059669" onclick="OJSchoolsApp.printSelectedClearancePasses()">
+            <i class="fas fa-id-card"></i> Print Passes (4/A4)
+          </button>
+          <button class="btn-secondary" style="background:#dc2626;color:#fff;border-color:#dc2626" onclick="OJSchoolsApp.printSelectedFeeReminders()">
+            <i class="fas fa-bell"></i> Fee Reminders (4/A4)
+          </button>
+          <button class="btn-secondary" onclick="OJSchoolsReports.print5PerA4ClearancePasses(document.getElementById('clear-filter-section')?.value)">
+            <i class="fas fa-print"></i> 5-Per-A4 Cleared
+          </button>
+          <button class="btn-secondary" onclick="OJSchoolsReports.printClearedStudentsList(document.getElementById('clear-filter-class')?.value||'All', document.getElementById('clear-filter-section')?.value||'All')">
+            <i class="fas fa-clipboard-check"></i> Cleared List
+          </button>
+        </div>
+      </div>
+      <div class="panel-body">
+        <div class="filters-bar" style="margin-bottom:12px">
+          <input type="text" class="form-control" id="clear-search" placeholder="Search name, reg no, class…" oninput="OJSchoolsApp.loadClearance()" style="flex:1;min-width:170px">
+          <select class="form-control" id="clear-filter-section" style="min-width:155px" onchange="OJSchoolsApp.onClearanceSectionChange()">
             <option value="">All Sections</option>
             <option value="primary">Primary Section</option>
             <option value="junior">Junior Secondary</option>
             <option value="senior">Senior Secondary</option>
             <option value="tutorial">Tutorial Section</option>
           </select>
-          <button class="btn-primary" style="background:#059669" onclick="OJSchoolsReports.print5PerA4ClearancePasses(document.getElementById('clear-filter-section')?.value)">
-            <i class="fas fa-print"></i> Print 5-Per-A4 Passes
-          </button>
+          <select class="form-control" id="clear-filter-class" style="min-width:135px" onchange="OJSchoolsApp.loadClearance()">
+            <option value="">All Classes</option>
+          </select>
+          <select class="form-control" id="clear-filter-status" style="min-width:140px" onchange="OJSchoolsApp.loadClearance()">
+            <option value="all">All Statuses</option>
+            <option value="cleared">100% Cleared</option>
+            <option value="pending">Pending Balance</option>
+          </select>
         </div>
-      </div>
-      <div class="panel-body table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>Learner</th>
-              <th>Class</th>
-              <th>Section</th>
-              <th style="text-align:right">Outstanding</th>
-              <th>Status</th>
-              <th>Action</th>
-              <th>Print</th>
-            </tr>
-          </thead>
-          <tbody id="clearance-tbody">
-            <tr><td colspan="7" class="empty-cell">Loading…</td></tr>
-          </tbody>
-        </table>
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:12px">
+          <div style="display:flex;gap:6px;flex-wrap:wrap">
+            <button type="button" class="btn-sm btn-secondary" onclick="OJSchoolsApp.toggleSelectAllClearance(true)"><i class="fas fa-check-square"></i> Select All</button>
+            <button type="button" class="btn-sm btn-secondary" onclick="OJSchoolsApp.selectClearedOnly()"><i class="fas fa-check-double"></i> Cleared Only</button>
+            <button type="button" class="btn-sm btn-secondary" style="background:#fff5f5;color:#b91c1c;border-color:#fecaca" onclick="OJSchoolsApp.selectPendingOnly()"><i class="fas fa-user-clock"></i> Debtors Only</button>
+            <button type="button" class="btn-sm btn-secondary" onclick="OJSchoolsApp.toggleSelectAllClearance(false)"><i class="far fa-square"></i> Deselect</button>
+            <button type="button" class="btn-sm btn-secondary" onclick="OJSchoolsReports.downloadClearedStudentsCSV(document.getElementById('clear-filter-class')?.value||'All', document.getElementById('clear-filter-section')?.value||'All')"><i class="fas fa-download"></i> Cleared CSV</button>
+          </div>
+          <span id="clearance-selected-badge" style="background:#e0f2fe;color:#0369a1;font-weight:700;font-size:12px;padding:4px 10px;border-radius:12px">0 selected</span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th style="width:36px;text-align:center"><input type="checkbox" id="clearance-master-chk" onchange="OJSchoolsApp.toggleSelectAllClearance(this.checked)"></th>
+                <th>Learner</th>
+                <th>Class</th>
+                <th>Section</th>
+                <th style="text-align:right">Outstanding</th>
+                <th>Status</th>
+                <th>Action</th>
+                <th>Print</th>
+              </tr>
+            </thead>
+            <tbody id="clearance-tbody">
+              <tr><td colspan="8" class="empty-cell">Loading…</td></tr>
+            </tbody>
+          </table>
+        </div>
       </div>
     </div>
   </section>
@@ -1031,6 +1116,12 @@
           <input type="text" id="pay-search" class="form-control" placeholder="Search name / receipt…" style="min-width:180px" oninput="OJSchoolsApp.applyPaymentFilters()">
           <button class="btn-primary btn-emerald" onclick="OJSchoolsApp.openAddPaymentModal()">
             <i class="fas fa-plus"></i> Record Payment
+          </button>
+          <button class="btn-secondary" onclick="OJSchoolsApp.openBulkPaymentImport()" style="border-color:#f59e0b;color:#b45309">
+            <i class="fas fa-file-csv" style="color:#f59e0b"></i> Bulk CSV
+          </button>
+          <button class="btn-secondary" onclick="OJSchoolsReports.printLedgerStatement('all', document.getElementById('pay-filter-section')?.value||'All', document.getElementById('pay-filter-class')?.value||'All', 'All', document.getElementById('pay-search')?.value||'')">
+            <i class="fas fa-print"></i> Print Ledger
           </button>
           <button class="btn-secondary" onclick="OJSchoolsReports.exportPaymentsCSV()">
             <i class="fas fa-download"></i> Export CSV
@@ -1190,8 +1281,8 @@
           <button class="btn-primary" style="background:#059669" onclick="OJSchoolsApp.openAddStaffModal()">
             <i class="fas fa-user-plus"></i> Add Staff
           </button>
-          <button class="btn-primary" style="background:#ea580c" onclick="OJSchoolsApp.openDisburseLoanModal()">
-            <i class="fas fa-hand-holding-dollar"></i> Disburse Loan
+          <button class="btn-primary" style="background:#7c3aed" onclick="OJSchoolsApp.openStaffLoansManager()">
+            <i class="fas fa-hand-holding-dollar"></i> Staff Loans Manager
           </button>
           <button class="btn-primary" style="background:#0284c7" onclick="OJSchoolsApp.openPaySalaryModal()">
             <i class="fas fa-hand-holding-usd"></i> Pay Salary
@@ -1335,6 +1426,9 @@
           <button class="btn-primary" onclick="OJSchoolsApp.openExpenseModal()">
             <i class="fas fa-plus"></i> Log Expense
           </button>
+          <button class="btn-secondary" onclick="OJSchoolsReports.printExpensesStatement('all', document.getElementById('exp-filter-period')?.value||'All', 'All', document.getElementById('exp-filter-account')?.value||'All')">
+            <i class="fas fa-print"></i> Print Statement
+          </button>
           <button class="btn-secondary" onclick="OJSchoolsReports.exportExpensesCSV()">
             <i class="fas fa-download"></i> Export CSV
           </button>
@@ -1433,6 +1527,249 @@
           </button>
           <button class="btn-secondary btn-sm" style="flex:1" onclick="OJSchoolsReports.exportDebtorsCSV()">
             <i class="fas fa-download"></i> CSV
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Advanced Institutional Report Generators -->
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px;margin-top:20px">
+      <!-- Filtered Revenue / Ledger Report -->
+      <div class="panel">
+        <div class="panel-header"><h3><i class="fas fa-money-bill-wave" style="color:#059669"></i> &nbsp;Filtered Revenue &amp; Ledger</h3></div>
+        <div class="panel-body">
+          <div class="form-group">
+            <label class="form-label">Period</label>
+            <select class="form-control" id="report-timeframe">
+              <option value="all">All Time</option><option value="daily">Today</option>
+              <option value="weekly">This Week</option><option value="monthly">This Month</option>
+              <option value="termly">This Term</option><option value="session">This Session</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Section</label>
+            <select class="form-control" id="report-section-filter"><option value="All">All Sections</option></select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Class</label>
+            <select class="form-control" id="report-class-filter"><option value="All">All Classes</option></select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Fee Category</label>
+            <select class="form-control" id="report-category-filter"><option value="All">All Categories</option></select>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button class="btn-primary btn-sm" onclick="OJSchoolsReports.downloadPaymentsCSV(document.getElementById('report-timeframe').value,document.getElementById('report-section-filter').value,document.getElementById('report-class-filter').value,document.getElementById('report-category-filter')?.value||'All')"><i class="fas fa-download"></i> CSV</button>
+            <button class="btn-secondary btn-sm" onclick="OJSchoolsReports.printLedgerStatement(document.getElementById('report-timeframe').value,document.getElementById('report-section-filter').value,document.getElementById('report-class-filter').value,document.getElementById('report-category-filter')?.value||'All')"><i class="fas fa-print"></i> Print Ledger</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Filtered Expenses Report with Multi-Select Categories -->
+      <div class="panel">
+        <div class="panel-header"><h3><i class="fas fa-file-invoice-dollar" style="color:#dc2626"></i> &nbsp;Filtered Expenses Report</h3></div>
+        <div class="panel-body">
+          <div class="form-group">
+            <label class="form-label">Period</label>
+            <select class="form-control" id="exp-report-timeframe">
+              <option value="all">All Time</option><option value="daily">Today</option>
+              <option value="weekly">This Week</option><option value="monthly">This Month</option>
+              <option value="termly">This Term</option><option value="session">This Session</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Period Type Filter</label>
+            <select class="form-control" id="exp-report-period">
+              <option value="All">All Types</option><option value="one_time">One-Time</option>
+              <option value="daily">Daily</option><option value="weekly">Weekly</option>
+              <option value="monthly">Monthly</option><option value="termly">Termly</option><option value="session">Session</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Expense Category Filter</label>
+            <div id="exp-cat-dropdown" style="position:relative;user-select:none">
+              <div id="exp-cat-trigger" onclick="OJSchoolsApp.toggleExpCatDropdown()" style="display:flex;align-items:center;justify-content:space-between;padding:8px 12px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;cursor:pointer;min-height:40px;font-size:13.5px;color:#0f172a">
+                <span id="exp-cat-label" style="flex:1;margin-right:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">All Categories</span>
+                <i class="fas fa-chevron-down" style="color:#64748b;font-size:11px" id="exp-cat-chevron"></i>
+              </div>
+              <div id="exp-cat-panel" style="display:none;position:absolute;z-index:9999;top:calc(100% + 4px);left:0;right:0;background:#fff;border:1px solid #cbd5e1;border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.12);padding:8px 0;max-height:260px;overflow-y:auto">
+                <div style="padding:6px 12px;border-bottom:1px solid #f1f5f9;display:flex;gap:8px">
+                  <button type="button" onclick="OJSchoolsApp.expCatSelectAll()" style="font-size:11px;padding:3px 10px;border-radius:6px;border:1px solid #0284c7;background:#e0f2fe;color:#0284c7;cursor:pointer">Select All</button>
+                  <button type="button" onclick="OJSchoolsApp.expCatClearAll()" style="font-size:11px;padding:3px 10px;border-radius:6px;border:1px solid #94a3b8;background:#f8fafc;color:#475569;cursor:pointer">Clear</button>
+                </div>
+                <label style="display:flex;align-items:center;gap:10px;padding:7px 14px;cursor:pointer;font-size:13px;border-bottom:1px solid #f1f5f9;font-weight:600">
+                  <input type="checkbox" id="exp-cat-all" value="All" onchange="OJSchoolsApp.expCatAllChange(this)" checked> All Categories
+                </label>
+                <label style="display:flex;align-items:center;gap:10px;padding:6px 14px;cursor:pointer;font-size:13px"><input type="checkbox" class="exp-cat-cb" value="Utilities" onchange="OJSchoolsApp.expCatChange()"> Utilities</label>
+                <label style="display:flex;align-items:center;gap:10px;padding:6px 14px;cursor:pointer;font-size:13px"><input type="checkbox" class="exp-cat-cb" value="Staff Payroll" onchange="OJSchoolsApp.expCatChange()"> Staff Payroll</label>
+                <label style="display:flex;align-items:center;gap:10px;padding:6px 14px;cursor:pointer;font-size:13px"><input type="checkbox" class="exp-cat-cb" value="Welfare" onchange="OJSchoolsApp.expCatChange()"> Welfare</label>
+                <label style="display:flex;align-items:center;gap:10px;padding:6px 14px;cursor:pointer;font-size:13px"><input type="checkbox" class="exp-cat-cb" value="Loan" onchange="OJSchoolsApp.expCatChange()"> Loan</label>
+                <label style="display:flex;align-items:center;gap:10px;padding:6px 14px;cursor:pointer;font-size:13px"><input type="checkbox" class="exp-cat-cb" value="Maintenance" onchange="OJSchoolsApp.expCatChange()"> Maintenance</label>
+                <label style="display:flex;align-items:center;gap:10px;padding:6px 14px;cursor:pointer;font-size:13px"><input type="checkbox" class="exp-cat-cb" value="Security" onchange="OJSchoolsApp.expCatChange()"> Security</label>
+                <label style="display:flex;align-items:center;gap:10px;padding:6px 14px;cursor:pointer;font-size:13px"><input type="checkbox" class="exp-cat-cb" value="Administration" onchange="OJSchoolsApp.expCatChange()"> Administration</label>
+                <label style="display:flex;align-items:center;gap:10px;padding:6px 14px;cursor:pointer;font-size:13px"><input type="checkbox" class="exp-cat-cb" value="Transport" onchange="OJSchoolsApp.expCatChange()"> Transport</label>
+                <label style="display:flex;align-items:center;gap:10px;padding:6px 14px;cursor:pointer;font-size:13px"><input type="checkbox" class="exp-cat-cb" value="Infrastructure" onchange="OJSchoolsApp.expCatChange()"> Infrastructure</label>
+                <label style="display:flex;align-items:center;gap:10px;padding:6px 14px;cursor:pointer;font-size:13px"><input type="checkbox" class="exp-cat-cb" value="Laboratory" onchange="OJSchoolsApp.expCatChange()"> Laboratory</label>
+                <label style="display:flex;align-items:center;gap:10px;padding:6px 14px;cursor:pointer;font-size:13px"><input type="checkbox" class="exp-cat-cb" value="Examination" onchange="OJSchoolsApp.expCatChange()"> Examination</label>
+                <label style="display:flex;align-items:center;gap:10px;padding:6px 14px;cursor:pointer;font-size:13px"><input type="checkbox" class="exp-cat-cb" value="Others" onchange="OJSchoolsApp.expCatChange()"> Others</label>
+              </div>
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Revenue Account / Section</label>
+            <select class="form-control" id="exp-report-section">
+              <option value="All">All Accounts</option><option value="general">General / Central Operations</option>
+              <option value="primary">Primary Section</option><option value="junior">Junior Secondary</option>
+              <option value="senior">Senior Secondary</option><option value="tutorial">Tutorial Section</option>
+            </select>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button class="btn-primary btn-sm" style="background:#dc2626" onclick="OJSchoolsReports.printExpensesStatement(document.getElementById('exp-report-timeframe').value,document.getElementById('exp-report-period').value,OJSchoolsApp.getSelectedExpenseCategories(),document.getElementById('exp-report-section')?.value)"><i class="fas fa-print"></i> Print / PDF</button>
+            <button class="btn-secondary btn-sm" onclick="OJSchoolsReports.downloadExpensesCSV(document.getElementById('exp-report-timeframe').value,document.getElementById('exp-report-period').value,OJSchoolsApp.getSelectedExpenseCategories(),document.getElementById('exp-report-section')?.value)"><i class="fas fa-download"></i> CSV</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Category Bills per Class Matrix Report -->
+      <div class="panel">
+        <div class="panel-header"><h3><i class="fas fa-table" style="color:#0284c7"></i> &nbsp;Category Bills per Class Matrix</h3></div>
+        <div class="panel-body">
+          <div class="form-group">
+            <label class="form-label">Period</label>
+            <select class="form-control" id="cat-report-timeframe">
+              <option value="all">All Time</option><option value="daily">Today</option>
+              <option value="weekly">This Week</option><option value="monthly">This Month</option>
+              <option value="termly">This Term</option><option value="session">This Session</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Section</label>
+            <select class="form-control" id="cat-report-section"><option value="All">All Sections</option><option value="primary">Primary</option><option value="junior">Junior</option><option value="senior">Senior</option><option value="tutorial">Tutorial</option></select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Class Filter</label>
+            <select class="form-control" id="cat-report-class"><option value="All">All Classes</option></select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Fee Category</label>
+            <select class="form-control" id="cat-report-category"><option value="All">All Fee Categories</option></select>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button class="btn-primary btn-sm" onclick="OJSchoolsReports.downloadCategoryClassReport(document.getElementById('cat-report-timeframe').value,document.getElementById('cat-report-class').value,document.getElementById('cat-report-section').value,document.getElementById('cat-report-category').value,'print')"><i class="fas fa-print"></i> Print Matrix</button>
+            <button class="btn-secondary btn-sm" onclick="OJSchoolsReports.downloadCategoryClassReport(document.getElementById('cat-report-timeframe').value,document.getElementById('cat-report-class').value,document.getElementById('cat-report-section').value,document.getElementById('cat-report-category').value,'csv')"><i class="fas fa-download"></i> CSV Matrix</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Class Records, Cleared Lists & Debtors Rosters -->
+      <div class="panel">
+        <div class="panel-header"><h3><i class="fas fa-user-graduate" style="color:#0284c7"></i> &nbsp;Class Rosters &amp; Cleared Lists</h3></div>
+        <div class="panel-body">
+          <div class="form-group">
+            <label class="form-label">Section Filter</label>
+            <select class="form-control" id="cls-report-section" onchange="OJSchoolsApp.onClsReportSectionChange()">
+              <option value="All">All Sections</option><option value="primary">Primary</option><option value="junior">Junior</option><option value="senior">Senior</option><option value="tutorial">Tutorial</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Class Filter</label>
+            <select class="form-control" id="cls-report-class"><option value="All">All Classes</option></select>
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">
+            <button class="btn-primary btn-sm" style="background:#0284c7" onclick="OJSchoolsReports.printClassRecords(document.getElementById('cls-report-class')?.value||'All')"><i class="fas fa-print"></i> Class Sheet</button>
+            <button class="btn-primary btn-sm" style="background:#059669" onclick="OJSchoolsReports.printClearedStudentsList(document.getElementById('cls-report-class')?.value||'All', document.getElementById('cls-report-section')?.value||'All')"><i class="fas fa-check-circle"></i> Cleared List</button>
+            <button class="btn-secondary btn-sm" onclick="OJSchoolsReports.downloadClearedStudentsCSV(document.getElementById('cls-report-class')?.value||'All', document.getElementById('cls-report-section')?.value||'All')"><i class="fas fa-download"></i> Cleared CSV</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- NEXT TERM / SESSION SCHOOL FEES BILL & INVOICE GENERATOR -->
+    <div class="panel" style="margin-top:20px;border-top:3.5px solid #0a192f">
+      <div class="panel-header" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
+        <div>
+          <h3><i class="fas fa-file-invoice-dollar" style="color:#059669"></i> &nbsp;Next Term / Session School Fees Bill &amp; Invoice Generator</h3>
+          <p style="font-size:12px;color:var(--gray-500);margin-top:2px">Print official 4-per-A4 Next Term Fees Bills with custom per-child tuition, extra levies, brought-forward arrears, and bank details.</p>
+        </div>
+        <span style="font-size:11px;font-weight:800;background:#0a192f;color:#34d399;padding:4px 12px;border-radius:20px">Portrait A4 &bull; 4 Bills / Page</span>
+      </div>
+      <div class="panel-body">
+        <div class="form-row" style="margin-bottom:14px">
+          <div class="form-group">
+            <label class="form-label">Generation Scope</label>
+            <select class="form-control" id="fn-target-scope" onchange="OJSchoolsApp.onFeeNoticeTargetChange()">
+              <option value="class">Filter by Class / Section</option>
+              <option value="student">Single Individual Learner</option>
+              <option value="all">All Active Learners in School</option>
+            </select>
+          </div>
+          <div class="form-group" id="fn-section-wrap">
+            <label class="form-label">Section Filter</label>
+            <select class="form-control" id="fn-section-filter" onchange="OJSchoolsApp.onFeeNoticeSectionChange()"><option value="All">All Sections</option></select>
+          </div>
+          <div class="form-group" id="fn-class-wrap">
+            <label class="form-label">Class Filter</label>
+            <select class="form-control" id="fn-class-filter" onchange="OJSchoolsApp.onFeeNoticeClassChange()"><option value="All">All Classes</option></select>
+          </div>
+          <div class="form-group" id="fn-student-group" style="display:none">
+            <label class="form-label">Select Individual Learner</label>
+            <select class="form-control" id="fn-student-select" onchange="OJSchoolsApp.renderFeeNoticeRoster()"><option value="">-- Choose Learner --</option></select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Next Term</label>
+            <input type="text" class="form-control" id="fn-next-term" value="2nd Term">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Session</label>
+            <input type="text" class="form-control" id="fn-next-session" value="2026/2027">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Resumption / Due Date</label>
+            <input type="text" class="form-control" id="fn-resumption-date" value="Monday, 12th January 2027">
+          </div>
+        </div>
+
+        <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:12px;margin-bottom:14px">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px">
+            <b style="font-size:12px;color:#0a192f">Additional / Optional Fee Particulars</b>
+            <span id="fn-additional-fees-subtotal" style="font-size:12px;color:#059669;font-weight:700">Additional Levies: ₦0.00 (0 items)</span>
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">
+            <button type="button" class="btn-sm btn-secondary" onclick="OJSchoolsApp.addAdditionalFeeRow('ICT & Digital Learning Levy', 5000)">+ ICT Levy (₦5,000)</button>
+            <button type="button" class="btn-sm btn-secondary" onclick="OJSchoolsApp.addAdditionalFeeRow('Development / PTA Levy', 3000)">+ PTA Levy (₦3,000)</button>
+            <button type="button" class="btn-sm btn-secondary" onclick="OJSchoolsApp.addAdditionalFeeRow('Uniform & Sportswear Pack', 12000)">+ Uniform (₦12,000)</button>
+            <button type="button" class="btn-sm btn-secondary" onclick="OJSchoolsApp.addAdditionalFeeRow('Textbooks & Stationery', 15000)">+ Books (₦15,000)</button>
+            <button type="button" class="btn-sm btn-secondary" onclick="OJSchoolsApp.addAdditionalFeeRow('', 0)">+ Custom Item</button>
+          </div>
+          <div id="fn-additional-fees-container" style="display:flex;flex-direction:column;gap:8px"></div>
+        </div>
+
+        <div style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;padding:12px;margin-bottom:14px">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px">
+            <b style="font-size:13px;color:#0a192f">Learner Next Term Fee Worksheet &bull; <span id="fn-roster-count" style="color:#059669">0 Learners</span></b>
+            <div style="display:flex;gap:6px;align-items:center">
+              <input type="number" id="fn-batch-fee-val" placeholder="₦ Batch Fee" class="form-control" style="width:130px;padding:5px 8px">
+              <button type="button" class="btn-sm btn-primary" onclick="OJSchoolsApp.applyBatchNextTermFee()">Apply to All</button>
+            </div>
+          </div>
+          <div class="table-wrap" style="max-height:260px;overflow-y:auto;background:#fff">
+            <table>
+              <thead>
+                <tr><th>#</th><th>Learner &amp; Reg No</th><th>Class</th><th style="text-align:right">Current Fee</th><th style="text-align:right">Next Term Fee (₦)</th><th style="text-align:right">Arrears</th><th style="text-align:right">Total Due</th></tr>
+              </thead>
+              <tbody id="fn-roster-tbody"><tr><td colspan="7" class="empty-cell">Select scope to load learners…</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="form-row" style="margin-bottom:14px">
+          <div class="form-group"><label class="form-label">Bank Name</label><input type="text" class="form-control" id="fn-bank-name" placeholder="e.g. Zenith Bank Plc"></div>
+          <div class="form-group"><label class="form-label">Account Name</label><input type="text" class="form-control" id="fn-bank-acct-name" placeholder="OJ SCHOOLS"></div>
+          <div class="form-group"><label class="form-label">Account Number</label><input type="text" class="form-control" id="fn-bank-acct-no" placeholder="Account Number"></div>
+        </div>
+        <div style="text-align:right">
+          <button type="button" class="btn-primary btn-emerald" onclick="OJSchoolsApp.generateFeeNotices()">
+            <i class="fas fa-print"></i> Generate &amp; Print School Fee Bills (PDF)
           </button>
         </div>
       </div>
@@ -1591,6 +1928,128 @@
       <div class="panel-body" id="settings-fee-matrix">
         <div class="empty-state"><i class="fas fa-spinner fa-spin"></i><p>Loading fee schedule matrix…</p></div>
       </div>
+    </div>
+  </section>
+
+  <!-- ─── TUTORIAL & STAKEHOLDERS DIVISION ─── -->
+  <section id="view-tutorial" class="tab-section hidden">
+    <div class="panel-header" style="padding:0 0 18px;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:14px">
+      <div>
+        <h2 style="font-size:20px;font-weight:900;display:flex;align-items:center;gap:10px">
+          <i class="fas fa-chalkboard-teacher" style="color:#f59e0b"></i> Tutorial &amp; Stakeholders Division
+          <span style="font-size:12px;background:#fef3c7;color:#b45309;padding:3px 10px;border-radius:20px;font-weight:700">BECE &amp; WAEC Prep</span>
+        </h2>
+        <p style="color:var(--gray-500);font-size:12px;margin-top:2px">
+          Intensive tutorial classes for JSS 3 (BECE Exam) &amp; SS 3 (WAEC Exam) &bull; Monthly billing cycle from Oct 2026 &bull; Consolidated in Stakeholders Revenue
+        </p>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px">
+        <button class="btn-primary" onclick="OJSchoolsApp.openEnrollTutorialModal()" style="background:#f59e0b;border-color:#d97706">
+          <i class="fas fa-user-plus"></i> Enrol Tutorial Student
+        </button>
+        <button class="btn-primary btn-emerald" onclick="OJSchoolsApp.openRecordTutorialPaymentModal()">
+          <i class="fas fa-receipt"></i> Record Payment
+        </button>
+        <button class="btn-secondary" onclick="OJSchoolsApp.openStakeholdersModal()">
+          <i class="fas fa-handshake" style="color:#d97706"></i> Stakeholders Portfolio
+        </button>
+        <button class="btn-secondary" onclick="OJSchoolsReports.printTutorialMonthlyNotice()">
+          <i class="fas fa-print"></i> Print Monthly Notice
+        </button>
+      </div>
+    </div>
+
+    <div class="ov-cards" style="margin-bottom:20px">
+      <div class="ov-card" style="border-left:4px solid #f59e0b">
+        <div class="ov-card-label">Tutorial Learners Enrolled</div>
+        <div class="ov-amount" id="tut-total-students">0</div>
+        <div style="font-size:11px;color:var(--gray-500);margin-top:4px"><span id="tut-jss3-count" style="color:#0284c7;font-weight:700">0 JSS 3</span> &bull; <span id="tut-ss3-count" style="color:#7c3aed;font-weight:700">0 SS 3</span></div>
+      </div>
+      <div class="ov-card" style="border-left:4px solid #059669">
+        <div class="ov-card-label">Total Stakeholders Revenue</div>
+        <div class="ov-amount" id="tut-total-revenue" style="color:#059669">₦0</div>
+      </div>
+      <div class="ov-card" style="border-left:4px solid #0284c7">
+        <div class="ov-card-label">Monthly Tuition Collected</div>
+        <div class="ov-amount" id="tut-monthly-revenue" style="color:#0284c7">₦0</div>
+      </div>
+      <div class="ov-card" style="border-left:4px solid #7c3aed">
+        <div class="ov-card-label">Exam &amp; Optional Fees</div>
+        <div class="ov-amount" id="tut-exam-revenue" style="color:#7c3aed">₦0</div>
+      </div>
+      <div class="ov-card" style="border-left:4px solid #dc2626">
+        <div class="ov-card-label">Unpaid Monthly Dues (<span id="tut-owing-count">0</span> owing)</div>
+        <div class="ov-amount" id="tut-unpaid-dues" style="color:#dc2626">₦0</div>
+      </div>
+    </div>
+
+    <div style="display:flex;gap:8px;flex-wrap:wrap;border-bottom:2px solid var(--gray-200);margin-bottom:16px">
+      <button id="tut-tab-btn-learners" class="btn-sm" onclick="OJSchoolsApp.switchTutorialSubTab('learners')" style="padding:8px 16px;font-weight:700;border-radius:8px 8px 0 0;border:none;background:#0a192f;color:#fff;cursor:pointer">
+        <i class="fas fa-users"></i> Tutorial Learners Roster
+      </button>
+      <button id="tut-tab-btn-matrix" class="btn-sm" onclick="OJSchoolsApp.switchTutorialSubTab('matrix')" style="padding:8px 16px;font-weight:700;border-radius:8px 8px 0 0;border:none;background:var(--gray-100);color:var(--gray-700);cursor:pointer">
+        <i class="fas fa-th"></i> Monthly Fee Matrix (Oct – Jul)
+      </button>
+      <button id="tut-tab-btn-payments" class="btn-sm" onclick="OJSchoolsApp.switchTutorialSubTab('payments')" style="padding:8px 16px;font-weight:700;border-radius:8px 8px 0 0;border:none;background:var(--gray-100);color:var(--gray-700);cursor:pointer">
+        <i class="fas fa-history"></i> Stakeholders Payment Ledger
+      </button>
+    </div>
+
+    <div id="tut-subview-learners">
+      <div class="filters-bar" style="margin-bottom:12px">
+        <input type="text" id="tut-learner-search" class="form-control" style="flex:1;min-width:190px" placeholder="Search by name, reg no, or phone…" oninput="OJSchoolsApp.renderTutorialLearners()">
+        <select id="tut-filter-class" class="form-control" onchange="OJSchoolsApp.renderTutorialLearners()">
+          <option value="All">All Tutorial Classes</option><option value="JSS 3">JSS 3 (BECE Exam)</option><option value="SS 3">SS 3 (WAEC Exam)</option>
+        </select>
+        <select id="tut-filter-status" class="form-control" onchange="OJSchoolsApp.renderTutorialLearners()">
+          <option value="All">All Statuses</option><option value="Active">Active</option><option value="Inactive">Inactive</option>
+        </select>
+        <button class="btn-sm btn-secondary" onclick="OJSchoolsApp.resetTutorialFilters()"><i class="fas fa-undo"></i> Reset</button>
+      </div>
+      <div class="panel"><div class="panel-body table-wrap">
+        <table>
+          <thead><tr><th>Reg No / Learner</th><th>Class</th><th>Monthly Fee</th><th>Start Month</th><th>Months Paid</th><th>Monthly Dues</th><th>Total Paid</th><th>Parent Contact</th><th style="text-align:right">Actions</th></tr></thead>
+          <tbody id="tut-learners-tbody"><tr><td colspan="9" class="empty-cell">No tutorial learners yet.</td></tr></tbody>
+        </table>
+      </div></div>
+    </div>
+
+    <div id="tut-subview-matrix" class="hidden">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px">
+        <span style="font-size:12px;color:var(--gray-500)">Green = Paid &bull; Amber button = Pending / Click to pay &bull; Grey = Future</span>
+        <div style="display:flex;gap:8px">
+          <select id="tut-matrix-class" class="form-control" onchange="OJSchoolsApp.renderTutorialMonthlyMatrix()">
+            <option value="All">All Classes</option><option value="JSS 3">JSS 3 (BECE Exam)</option><option value="SS 3">SS 3 (WAEC Exam)</option>
+          </select>
+          <button class="btn-sm btn-secondary" onclick="OJSchoolsReports.printTutorialMonthlyNotice(document.getElementById('tut-matrix-class')?.value||'All')"><i class="fas fa-print"></i> Print Notice</button>
+        </div>
+      </div>
+      <div class="panel"><div class="panel-body table-wrap">
+        <table style="font-size:12px">
+          <thead>
+            <tr><th>Learner</th><th>Class</th><th>Monthly Fee</th><th>Oct</th><th>Nov</th><th>Dec</th><th>Jan</th><th>Feb</th><th>Mar</th><th>Apr</th><th>May</th><th>Jun</th><th>Jul</th><th>Balance Due</th></tr>
+          </thead>
+          <tbody id="tut-matrix-tbody"></tbody>
+        </table>
+      </div></div>
+    </div>
+
+    <div id="tut-subview-payments" class="hidden">
+      <div class="filters-bar" style="margin-bottom:12px">
+        <input type="text" id="tut-payment-search" class="form-control" style="flex:1;min-width:190px" placeholder="Search receipt, learner, ref…" oninput="OJSchoolsApp.renderTutorialPayments()">
+        <select id="tut-pay-filter-class" class="form-control" onchange="OJSchoolsApp.renderTutorialPayments()"><option value="All">All Classes</option><option value="JSS 3">JSS 3</option><option value="SS 3">SS 3</option></select>
+        <select id="tut-pay-filter-category" class="form-control" onchange="OJSchoolsApp.renderTutorialPayments()"><option value="All">All Categories</option><option value="monthly_tuition">Monthly Tuition</option><option value="exam_fee">Exam Fees</option><option value="optional_special">Optional / Logistics</option></select>
+        <select id="tut-pay-filter-month" class="form-control" onchange="OJSchoolsApp.renderTutorialPayments()">
+          <option value="All">All Months</option><option value="october">Oct 2026</option><option value="november">Nov 2026</option><option value="december">Dec 2026</option><option value="january">Jan 2027</option><option value="february">Feb 2027</option><option value="march">Mar 2027</option><option value="april">Apr 2027</option><option value="may">May 2027</option><option value="june">Jun 2027</option><option value="july">Jul 2027</option>
+        </select>
+        <button class="btn-sm btn-secondary" onclick="OJSchoolsApp.resetTutorialPayFilters()"><i class="fas fa-undo"></i> Reset</button>
+      </div>
+      <div class="panel"><div class="panel-body table-wrap">
+        <table>
+          <thead><tr><th>Receipt No</th><th>Date</th><th>Learner</th><th>Class</th><th>Category</th><th>Month / Purpose</th><th>Amount</th><th>Method</th><th>Ref</th><th style="text-align:right">Actions</th></tr></thead>
+          <tbody id="tut-payments-tbody"></tbody>
+        </table>
+      </div></div>
     </div>
   </section>
 
@@ -1800,42 +2259,28 @@
 
 <!-- ═══════════════════ EXPENSE MODAL ═══════════════════ -->
 <div id="modal-expense" class="modal-overlay hidden">
-  <div class="modal-box">
+  <div class="modal-box modal-lg">
     <div class="bottom-sheet-handle"></div>
     <div class="modal-header">
-      <h3>Log School Expense</h3>
+      <h3><i class="fas fa-file-invoice-dollar" style="color:crimson"></i> &nbsp;Log School Expense(s)</h3>
       <button class="modal-close" onclick="OJSchoolsApp.closeModal('modal-expense')">✕</button>
     </div>
-    <div class="modal-body">
-      <form id="expense-form" onsubmit="event.preventDefault(); OJSchoolsApp.saveExpense();">
-        <div class="form-group">
-          <label class="form-label">Expense Title <span style="color:red">*</span></label>
-          <input type="text" id="exp-title" class="form-control" style="width:100%" placeholder="e.g. Staff Salaries — October" required>
-        </div>
+    <form id="expense-form" onsubmit="event.preventDefault(); OJSchoolsApp.saveExpense();">
+      <div class="modal-body">
         <div class="form-row">
           <div class="form-group">
-            <label class="form-label">Amount (₦) <span style="color:red">*</span></label>
-            <input type="text" id="exp-amount" class="form-control" style="width:100%" placeholder="e.g. 150,000" required>
-          </div>
-          <div class="form-group">
-            <label class="form-label">Account / Section</label>
-            <select id="exp-account" class="form-control" style="width:100%">
-              <option value="general">General / Central Operations</option>
-              <option value="primary">Primary Section</option>
-              <option value="junior">Junior Secondary</option>
-              <option value="senior">Senior Secondary</option>
-              <option value="tutorial">Tutorial Section</option>
-            </select>
+            <label class="form-label">Expense Date *</label>
+            <input type="date" id="exp-date" class="form-control" style="width:100%">
           </div>
           <div class="form-group">
             <label class="form-label">Period Type</label>
             <select id="exp-period" class="form-control" style="width:100%">
-              <option value="monthly">Monthly</option>
+              <option value="one_time">One-Time</option>
               <option value="daily">Daily</option>
               <option value="weekly">Weekly</option>
+              <option value="monthly">Monthly</option>
               <option value="termly">Termly</option>
               <option value="session">Full Session</option>
-              <option value="one_time">One-Time</option>
             </select>
           </div>
           <div class="form-group">
@@ -1847,23 +2292,32 @@
               <option>Cheque</option>
             </select>
           </div>
-          <div class="form-group">
-            <label class="form-label">Date</label>
-            <input type="date" id="exp-date" class="form-control" style="width:100%">
+        </div>
+
+        <div style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;padding:12px;margin:10px 0">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px">
+            <b style="font-size:13px;color:#0a192f"><i class="fas fa-list-check" style="color:crimson"></i> Expense Line Items (Single or Multi-Item)</b>
+            <button type="button" class="btn-sm btn-secondary" onclick="OJSchoolsApp.addExpenseItemRow()"><i class="fas fa-plus"></i> Add Item Row</button>
           </div>
-          <div class="form-group">
-            <label class="form-label">Notes / Description</label>
-            <input type="text" id="exp-notes" class="form-control" style="width:100%" placeholder="Additional details…">
+          <div id="expense-items-container" style="display:flex;flex-direction:column;gap:8px"></div>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-top:10px;padding-top:8px;border-top:1px dashed #cbd5e1">
+            <span style="font-size:11px;font-weight:700;color:#64748b;text-transform:uppercase">Total Expense</span>
+            <span id="exp-items-total-display" style="font-size:18px;font-weight:900;color:crimson">₦0.00</span>
           </div>
         </div>
-      </form>
-    </div>
-    <div class="modal-footer">
-      <button class="btn-secondary" onclick="OJSchoolsApp.closeModal('modal-expense')">Cancel</button>
-      <button class="btn-primary" onclick="OJSchoolsApp.saveExpense()">
-        <i class="fas fa-save"></i> Save Expense
-      </button>
-    </div>
+
+        <div class="form-group">
+          <label class="form-label">Notes / Voucher Reference</label>
+          <input type="text" id="exp-notes" class="form-control" style="width:100%" placeholder="Additional details or voucher number…">
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn-secondary" onclick="OJSchoolsApp.closeModal('modal-expense')">Cancel</button>
+        <button type="submit" class="btn-primary" style="background:crimson;border-color:crimson">
+          <i class="fas fa-save"></i> Save Expense(s)
+        </button>
+      </div>
+    </form>
   </div>
 </div>
 
@@ -1913,7 +2367,10 @@
         <div class="empty-state"><i class="fas fa-receipt"></i><p>No payments yet.</p></div>
       </div>
     </div>
-    <div class="modal-footer">
+    <div class="modal-footer" style="flex-wrap:wrap;gap:8px">
+      <button class="btn-secondary" id="profile-btn-statement"><i class="fas fa-print"></i> Statement</button>
+      <button class="btn-secondary" id="profile-btn-fee-bill" style="background:#ccfbf1;color:#0f766e;border-color:#5eead4;font-weight:700"><i class="fas fa-file-invoice"></i> Next Term Bill</button>
+      <button class="btn-secondary" id="profile-btn-edit" style="background:#ede9fe;color:#7c3aed;border-color:#c4b5fd"><i class="fas fa-edit"></i> Edit Profile</button>
       <button class="btn-secondary" onclick="OJSchoolsApp.closeModal('modal-profile')">Close</button>
     </div>
   </div>
@@ -2402,6 +2859,345 @@
       <button type="button" class="btn-primary" style="background:#ea580c" onclick="OJSchoolsApp.saveStaffLoanDisbursement()">
         <i class="fas fa-check-circle"></i> Confirm Disbursement
       </button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════ EDIT / DETAIL / UTILITY / TUTORIAL MODALS ═══════════════ -->
+
+<!-- Edit Student Modal -->
+<div class="modal-overlay hidden" id="modal-edit-student">
+  <div class="modal-box modal-lg">
+    <div class="bottom-sheet-handle"></div>
+    <div class="modal-header">
+      <h3><i class="fas fa-user-edit" style="color:#7c3aed"></i> &nbsp;Edit Learner Profile</h3>
+      <button class="modal-close" onclick="OJSchoolsApp.closeModal('modal-edit-student')">&times;</button>
+    </div>
+    <form id="edit-student-form" onsubmit="OJSchoolsApp.handleEditStudentSubmit(event)">
+      <div class="modal-body">
+        <input type="hidden" id="edit-s-id">
+        <div class="form-row">
+          <div class="form-group"><label class="form-label">First Name *</label><input id="edit-s-firstname" class="form-control" type="text" required></div>
+          <div class="form-group"><label class="form-label">Last Name *</label><input id="edit-s-lastname" class="form-control" type="text" required></div>
+          <div class="form-group"><label class="form-label">Gender</label><select id="edit-s-gender" class="form-control"><option>Male</option><option>Female</option><option>Other</option></select></div>
+          <div class="form-group"><label class="form-label">Date of Birth</label><input id="edit-s-dob" class="form-control" type="date"></div>
+          <div class="form-group"><label class="form-label">Class / Level *</label><select id="edit-s-class" class="form-control" required></select></div>
+          <div class="form-group"><label class="form-label">Status</label><select id="edit-s-status" class="form-control"><option>Active</option><option>Graduated</option><option>Withdrawn</option><option>Suspended</option></select></div>
+          <div class="form-group"><label class="form-label">Term Fee (₦)</label><input id="edit-s-term-fee" class="form-control" type="text" inputmode="decimal"></div>
+          <div class="form-group"><label class="form-label">Next Term Fee (₦)</label><input id="edit-s-next-term-fee" class="form-control" type="text" inputmode="decimal" placeholder="Optional override"></div>
+          <div class="form-group"><label class="form-label">Opening Arrears (₦)</label><input id="edit-s-arrears" class="form-control" type="text" inputmode="decimal"></div>
+          <div class="form-group"><label class="form-label">Parent / Guardian Name</label><input id="edit-s-parent-name" class="form-control" type="text"></div>
+          <div class="form-group"><label class="form-label">Parent Phone</label><input id="edit-s-parent-phone" class="form-control" type="tel"></div>
+          <div class="form-group"><label class="form-label">Parent Email</label><input id="edit-s-parent-email" class="form-control" type="email"></div>
+          <div class="form-group full"><label class="form-label">Home Address</label><input id="edit-s-address" class="form-control" type="text"></div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn-secondary" onclick="OJSchoolsApp.closeModal('modal-edit-student')">Cancel</button>
+        <button type="submit" class="btn-primary" style="background:#7c3aed"><i class="fas fa-save"></i> Save Changes</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Edit Payment Modal -->
+<div class="modal-overlay hidden" id="modal-edit-payment">
+  <div class="modal-box">
+    <div class="bottom-sheet-handle"></div>
+    <div class="modal-header">
+      <h3><i class="fas fa-edit" style="color:#7c3aed"></i> &nbsp;Correct Payment Record</h3>
+      <button class="modal-close" onclick="OJSchoolsApp.closeModal('modal-edit-payment')">&times;</button>
+    </div>
+    <form id="edit-payment-form" onsubmit="OJSchoolsApp.handleEditPaymentSubmit(event)">
+      <div class="modal-body">
+        <input type="hidden" id="edit-pay-id">
+        <div id="edit-pay-student-info" style="background:#ede9fe;border-radius:8px;padding:10px 12px;font-size:12.5px;font-weight:700;color:#4c1d95;margin-bottom:12px"></div>
+        <div class="form-row">
+          <div class="form-group"><label class="form-label">Amount Paid (₦) *</label><input id="edit-pay-amount" class="form-control" type="text" inputmode="decimal" required></div>
+          <div class="form-group"><label class="form-label">Date *</label><input id="edit-pay-date" class="form-control" type="date" required></div>
+          <div class="form-group"><label class="form-label">Category *</label><select id="edit-pay-category" class="form-control" required></select></div>
+          <div class="form-group"><label class="form-label">Method</label><select id="edit-pay-method" class="form-control"><option>Bank Transfer</option><option>Cash</option><option>POS</option><option>Cheque</option><option>Online Payment</option></select></div>
+          <div class="form-group"><label class="form-label">Term</label><select id="edit-pay-term" class="form-control"><option>1st Term</option><option>2nd Term</option><option>3rd Term</option></select></div>
+          <div class="form-group"><label class="form-label">Reference</label><input id="edit-pay-reference" class="form-control" type="text"></div>
+          <div class="form-group full"><label class="form-label">Description / Notes</label><input id="edit-pay-description" class="form-control" type="text"></div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn-secondary" onclick="OJSchoolsApp.closeModal('modal-edit-payment')">Cancel</button>
+        <button type="submit" class="btn-primary" style="background:#7c3aed"><i class="fas fa-save"></i> Save Correction</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Edit Expense Modal -->
+<div class="modal-overlay hidden" id="modal-edit-expense">
+  <div class="modal-box">
+    <div class="bottom-sheet-handle"></div>
+    <div class="modal-header">
+      <h3><i class="fas fa-edit" style="color:#7c3aed"></i> &nbsp;Edit Expense Record</h3>
+      <button class="modal-close" onclick="OJSchoolsApp.closeModal('modal-edit-expense')">&times;</button>
+    </div>
+    <form id="edit-expense-form" onsubmit="OJSchoolsApp.handleEditExpenseSubmit(event)">
+      <div class="modal-body">
+        <input type="hidden" id="edit-exp-id">
+        <div id="edit-exp-meta-info" style="background:#ede9fe;border-radius:8px;padding:10px 12px;font-size:12px;font-weight:700;color:#4c1d95;margin-bottom:12px"></div>
+        <div class="form-row">
+          <div class="form-group full"><label class="form-label">Description / Title *</label><input id="edit-exp-desc" class="form-control" type="text" required></div>
+          <div class="form-group"><label class="form-label">Category *</label>
+            <select id="edit-exp-cat" class="form-control" required>
+              <option>Utilities</option><option>Staff Payroll</option><option>Welfare</option><option>Loan</option>
+              <option>Maintenance</option><option>Security</option><option>Administration</option><option>Transport</option>
+              <option>Infrastructure</option><option>Laboratory</option><option>Examination</option><option>Others</option>
+            </select>
+          </div>
+          <div class="form-group"><label class="form-label">Revenue Account *</label>
+            <select id="edit-exp-section" class="form-control" required>
+              <option value="general">General / Central</option><option value="primary">Primary Section</option>
+              <option value="junior">Junior Secondary</option><option value="senior">Senior Secondary</option><option value="tutorial">Tutorial Section</option>
+            </select>
+          </div>
+          <div class="form-group"><label class="form-label">Amount (₦) *</label><input id="edit-exp-amount" class="form-control" type="text" inputmode="decimal" required></div>
+          <div class="form-group"><label class="form-label">Date *</label><input id="edit-exp-date" class="form-control" type="date" required></div>
+          <div class="form-group"><label class="form-label">Period</label>
+            <select id="edit-exp-period" class="form-control"><option value="one_time">One-Time</option><option value="daily">Daily</option><option value="weekly">Weekly</option><option value="monthly">Monthly</option><option value="termly">Termly</option><option value="session">Session</option></select>
+          </div>
+          <div class="form-group"><label class="form-label">Method</label>
+            <select id="edit-exp-method" class="form-control"><option>Bank Transfer</option><option>Cash</option><option>POS</option><option>Cheque</option></select>
+          </div>
+          <div class="form-group full"><label class="form-label">Notes</label><input id="edit-exp-notes" class="form-control" type="text"></div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn-secondary" onclick="OJSchoolsApp.closeModal('modal-edit-expense')">Cancel</button>
+        <button type="submit" class="btn-primary" style="background:#7c3aed"><i class="fas fa-save"></i> Save Changes</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Class Detail Modal -->
+<div class="modal-overlay hidden" id="modal-class-detail">
+  <div class="modal-box modal-xl">
+    <div class="bottom-sheet-handle"></div>
+    <div class="modal-header">
+      <div>
+        <h3 id="class-detail-title">Class Records</h3>
+        <div style="font-size:12px;color:var(--gray-500)"><span id="class-detail-section"></span> &bull; <span id="class-detail-count">0</span> learners &bull; Collected: <b style="color:#059669" id="class-detail-revenue">₦0</b></div>
+      </div>
+      <div style="display:flex;align-items:center;gap:8px">
+        <button type="button" class="btn-primary btn-sm" onclick="OJSchoolsReports.printClassRecords(OJSchoolsApp.currentDetailClass)"><i class="fas fa-print"></i> Print Sheet</button>
+        <button class="modal-close" onclick="OJSchoolsApp.closeModal('modal-class-detail')">&times;</button>
+      </div>
+    </div>
+    <div class="modal-body table-wrap">
+      <table>
+        <thead><tr><th>Reg No</th><th>Learner</th><th style="text-align:right">Term Fee</th><th style="text-align:right">Total Paid</th><th style="text-align:right">Arrears Bal.</th><th style="text-align:right">Pending</th><th>Actions</th></tr></thead>
+        <tbody id="class-detail-students-body"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- Bulk Payment CSV Import Modal -->
+<div class="modal-overlay hidden" id="modal-bulk-payment-import">
+  <div class="modal-box modal-lg">
+    <div class="bottom-sheet-handle"></div>
+    <div class="modal-header" style="background:linear-gradient(135deg,#d97706,#b45309);color:#fff">
+      <h3 style="color:#fff"><i class="fas fa-file-csv"></i> &nbsp;Bulk Import Payments (CSV)</h3>
+      <button class="modal-close" style="color:#fff" onclick="OJSchoolsApp.closeModal('modal-bulk-payment-import')">&times;</button>
+    </div>
+    <div class="modal-body">
+      <p style="font-size:12.5px;color:#475569;margin-bottom:10px">Columns: <code>Date,RegNo,Amount,Category,Method,Reference,Description</code></p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">
+        <button type="button" class="btn-secondary btn-sm" onclick="OJSchoolsApp.downloadPaymentCsvTemplate()"><i class="fas fa-download"></i> Download CSV Template</button>
+        <label class="btn-secondary btn-sm" style="cursor:pointer;margin:0"><i class="fas fa-upload"></i> Upload CSV <input type="file" id="bulk-csv-file-input" accept=".csv,.txt" style="display:none" onchange="OJSchoolsApp.loadBulkCsvFile(event)"></label>
+      </div>
+      <textarea id="bulk-csv-text" rows="7" class="form-control" style="width:100%;font-family:monospace;font-size:12px;margin-bottom:10px" placeholder="Date,RegNo,Amount,Category,Method,Reference,Description"></textarea>
+      <div style="display:flex;gap:8px;margin-bottom:12px">
+        <button type="button" class="btn-primary btn-sm" onclick="OJSchoolsApp.parseBulkCsv()"><i class="fas fa-search"></i> Preview CSV</button>
+        <button type="button" class="btn-primary btn-emerald btn-sm" id="bulk-import-confirm-btn" onclick="OJSchoolsApp.confirmBulkImport()" style="display:none"><i class="fas fa-check-circle"></i> <span id="bulk-import-confirm-label">Import All</span></button>
+      </div>
+      <div id="bulk-csv-preview" style="display:none">
+        <div id="bulk-csv-summary" style="padding:8px 12px;background:#f0fdf4;border:1px solid #86efac;border-radius:8px;font-size:12.5px;font-weight:700;margin-bottom:8px"></div>
+        <div id="bulk-csv-errors" style="display:none;padding:8px 12px;background:#fef2f2;border:1px solid #fca5a5;border-radius:8px;font-size:12px;color:#991b1b;margin-bottom:8px"></div>
+        <div class="table-wrap" style="max-height:220px;overflow-y:auto">
+          <table><thead><tr><th>#</th><th>Date</th><th>Student</th><th>Category</th><th>Amount</th><th>Status</th></tr></thead><tbody id="bulk-csv-preview-body"></tbody></table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Staff Loan & Repayment Manager Modal -->
+<div class="modal-overlay hidden" id="modal-staff-loan">
+  <div class="modal-box modal-lg">
+    <div class="bottom-sheet-handle"></div>
+    <div class="modal-header" style="background:#0a192f;color:#fff">
+      <h3 style="color:#fff"><i class="fas fa-handshake" style="color:#34d399"></i> &nbsp;Staff Loan &amp; Repayment Manager</h3>
+      <button class="modal-close" style="color:#fff" onclick="OJSchoolsApp.closeModal('modal-staff-loan')">&times;</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-group">
+        <label class="form-label">Select Staff Member *</label>
+        <select id="loan-staff-select" class="form-control" onchange="OJSchoolsApp.onLoanStaffSelect()" style="width:100%"></select>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;background:#f8fafc;border:1px solid #e2e8f0;padding:12px;border-radius:8px;margin-bottom:14px;text-align:center">
+        <div><small style="color:#64748b">Base Salary</small><div id="loan-kpi-salary" style="font-weight:800">₦0</div></div>
+        <div><small style="color:#64748b">Borrowed</small><div id="loan-kpi-borrowed" style="font-weight:800;color:#b91c1c">₦0</div></div>
+        <div><small style="color:#64748b">Repaid</small><div id="loan-kpi-repaid" style="font-weight:800;color:#059669">₦0</div></div>
+        <div><small style="color:#b45309">Outstanding</small><div id="loan-kpi-balance" style="font-weight:900;color:#d97706">₦0</div></div>
+      </div>
+      <div style="display:flex;gap:8px;margin-bottom:12px">
+        <button type="button" id="tab-btn-repay" class="btn-primary btn-sm" style="background:#059669" onclick="OJSchoolsApp.switchLoanActionTab('repay')">Log Loan Repayment</button>
+        <button type="button" id="tab-btn-disburse" class="btn-secondary btn-sm" onclick="OJSchoolsApp.switchLoanActionTab('disburse')">Disburse New Loan</button>
+      </div>
+      <div id="loan-repay-form">
+        <div class="form-row">
+          <div class="form-group"><label class="form-label">Repayment Amount (₦) *</label><input type="number" id="loan-repay-amount" class="form-control" min="1" step="500"></div>
+          <div class="form-group"><label class="form-label">Date *</label><input type="date" id="loan-repay-date" class="form-control"></div>
+          <div class="form-group"><label class="form-label">Method</label><select id="loan-repay-method" class="form-control"><option>Cash</option><option>Bank Transfer</option><option>Salary Deduction</option><option>POS</option></select></div>
+          <div class="form-group"><label class="form-label">Notes</label><input type="text" id="loan-repay-notes" class="form-control"></div>
+        </div>
+        <button type="button" class="btn-primary btn-emerald" style="width:100%" onclick="OJSchoolsApp.saveLoanRepayment()">Confirm &amp; Save Loan Repayment</button>
+      </div>
+      <div id="loan-disburse-form" style="display:none">
+        <div class="form-row">
+          <div class="form-group"><label class="form-label">Loan Amount (₦) *</label><input type="number" id="loan-disb-amount" class="form-control" min="1" step="500"></div>
+          <div class="form-group"><label class="form-label">Date *</label><input type="date" id="loan-disb-date" class="form-control"></div>
+          <div class="form-group"><label class="form-label">Notes / Purpose</label><input type="text" id="loan-disb-notes" class="form-control"></div>
+        </div>
+        <button type="button" class="btn-primary" style="background:#7c3aed;width:100%" onclick="OJSchoolsApp.saveLoanDisbursement()">Approve &amp; Disburse Loan</button>
+      </div>
+      <div style="margin-top:16px">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+          <b style="font-size:13px">Loan History</b>
+          <button type="button" class="btn-sm btn-secondary" onclick="OJSchoolsApp.printCurrentStaffLoanStatement()"><i class="fas fa-print"></i> Print Statement</button>
+        </div>
+        <div class="table-wrap" style="max-height:190px;overflow-y:auto">
+          <table><thead><tr><th>Date</th><th>Type</th><th style="text-align:right">Amount</th><th>Method</th><th>Notes</th></tr></thead><tbody id="loan-txns-tbody"></tbody></table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Tutorial Modals -->
+<div class="modal-overlay hidden" id="modal-enroll-tutorial">
+  <div class="modal-box">
+    <div class="bottom-sheet-handle"></div>
+    <div class="modal-header" style="background:#0a192f;color:#fff">
+      <h3 style="color:#fff" id="modal-tut-title"><i class="fas fa-user-plus" style="color:#f59e0b"></i> Enrol Tutorial Student</h3>
+      <button class="modal-close" style="color:#fff" onclick="OJSchoolsApp.closeModal('modal-enroll-tutorial')">&times;</button>
+    </div>
+    <form id="form-enroll-tutorial" onsubmit="OJSchoolsApp.saveTutorialStudent(event)">
+      <div class="modal-body">
+        <input type="hidden" id="tut-edit-student-id">
+        <div class="form-row">
+          <div class="form-group"><label class="form-label">First Name *</label><input type="text" id="tut-first-name" class="form-control" required></div>
+          <div class="form-group"><label class="form-label">Last Name *</label><input type="text" id="tut-last-name" class="form-control" required></div>
+          <div class="form-group"><label class="form-label">Tutorial Class *</label><select id="tut-class" class="form-control" required onchange="OJSchoolsApp.onTutorialClassChange(this.value)"><option value="SS 3">SS 3 (WAEC Exam Prep)</option><option value="JSS 3">JSS 3 (BECE Exam Prep)</option></select></div>
+          <div class="form-group"><label class="form-label">Gender</label><select id="tut-gender" class="form-control"><option value="Male">Male</option><option value="Female">Female</option></select></div>
+          <div class="form-group"><label class="form-label">Monthly Tuition Fee (₦) *</label><input type="number" id="tut-monthly-fee" class="form-control" required min="1000" step="500" value="15000"></div>
+          <div class="form-group"><label class="form-label">Billing Start Month *</label><select id="tut-start-month" class="form-control" required><option value="october">October 2026</option><option value="november">November 2026</option><option value="december">December 2026</option><option value="january">January 2027</option><option value="february">February 2027</option><option value="march">March 2027</option></select></div>
+          <div class="form-group"><label class="form-label">Student Phone</label><input type="text" id="tut-phone" class="form-control"></div>
+          <div class="form-group"><label class="form-label">School Attended</label><input type="text" id="tut-school-attended" class="form-control"></div>
+          <div class="form-group"><label class="form-label">Parent Name</label><input type="text" id="tut-parent-name" class="form-control"></div>
+          <div class="form-group"><label class="form-label">Parent Phone</label><input type="text" id="tut-parent-phone" class="form-control"></div>
+          <div class="form-group full"><label class="form-label">Notes</label><textarea id="tut-notes" class="form-control" rows="2"></textarea></div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn-secondary" onclick="OJSchoolsApp.closeModal('modal-enroll-tutorial')">Cancel</button>
+        <button type="submit" class="btn-primary" style="background:#f59e0b;border-color:#d97706">Save Tutorial Learner</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="modal-overlay hidden" id="modal-record-tutorial-payment">
+  <div class="modal-box">
+    <div class="bottom-sheet-handle"></div>
+    <div class="modal-header" style="background:#059669;color:#fff">
+      <h3 style="color:#fff"><i class="fas fa-receipt"></i> Record Tutorial Payment</h3>
+      <button class="modal-close" style="color:#fff" onclick="OJSchoolsApp.closeModal('modal-record-tutorial-payment')">&times;</button>
+    </div>
+    <form id="form-record-tutorial-payment" onsubmit="OJSchoolsApp.saveTutorialPayment(event)">
+      <div class="modal-body">
+        <div class="form-group">
+          <label class="form-label">Select Tutorial Learner *</label>
+          <select id="tut-pay-student" class="form-control" required onchange="OJSchoolsApp.onTutorialPayStudentSelect(this.value)"></select>
+          <div id="tut-pay-student-info" style="font-size:11px;color:#0284c7;margin-top:4px;display:none"></div>
+        </div>
+        <div class="form-row">
+          <div class="form-group"><label class="form-label">Category *</label><select id="tut-pay-category" class="form-control" onchange="OJSchoolsApp.onTutorialPaymentCategoryChange(this.value)"><option value="monthly_tuition">Monthly Tutorial Tuition</option><option value="exam_fee">Examination Fee (BECE/WAEC/NECO/Mock)</option><option value="optional_special">Optional &amp; Logistics</option></select></div>
+          <div class="form-group" id="tut-pay-month-wrap"><label class="form-label">Tuition Month</label><select id="tut-pay-month" class="form-control"><option value="october">October 2026</option><option value="november">November 2026</option><option value="december">December 2026</option><option value="january">January 2027</option><option value="february">February 2027</option><option value="march">March 2027</option><option value="april">April 2027</option><option value="may">May 2027</option><option value="june">June 2027</option><option value="july">July 2027</option></select></div>
+        </div>
+        <div class="form-group" id="tut-pay-fee-spec-wrap" style="display:none">
+          <label class="form-label">Exam / Specific Fee</label>
+          <select id="tut-pay-fee-spec" class="form-control" onchange="OJSchoolsApp.onTutorialFeeSpecChange(this.value)">
+            <option value="WAEC Examination Fee">WAEC Exam Fee (₦65,000)</option><option value="NECO Examination Fee">NECO Exam Fee (₦60,000)</option>
+            <option value="BECE Examination Fee">BECE Exam Fee (₦25,000)</option><option value="Mock Examination Fee">Mock Exam Fee (₦10,000)</option>
+            <option value="Other Special / Optional Fee">Other Special / Optional Fee</option>
+          </select>
+          <input type="text" id="tut-pay-custom-fee-name" class="form-control" style="margin-top:6px;display:none" placeholder="Custom fee description">
+        </div>
+        <div class="form-row">
+          <div class="form-group"><label class="form-label">Amount Paid (₦) *</label><input type="number" id="tut-pay-amount" class="form-control" required min="100" step="100"></div>
+          <div class="form-group"><label class="form-label">Method</label><select id="tut-pay-method" class="form-control"><option>Bank Transfer</option><option>Cash</option><option>POS</option></select></div>
+          <div class="form-group"><label class="form-label">Date *</label><input type="date" id="tut-pay-date" class="form-control" required></div>
+          <div class="form-group"><label class="form-label">Reference</label><input type="text" id="tut-pay-ref" class="form-control"></div>
+          <div class="form-group full"><label class="form-label">Notes</label><input type="text" id="tut-pay-notes" class="form-control"></div>
+        </div>
+        <label style="display:flex;align-items:center;gap:8px;font-size:12px;margin-top:6px"><input type="checkbox" id="tut-pay-print-check" checked> Print official receipt immediately</label>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn-secondary" onclick="OJSchoolsApp.closeModal('modal-record-tutorial-payment')">Cancel</button>
+        <button type="submit" class="btn-primary btn-emerald">Save Tutorial Payment</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="modal-overlay hidden" id="modal-tutorial-profile">
+  <div class="modal-box modal-lg">
+    <div class="bottom-sheet-handle"></div>
+    <div class="modal-header" style="background:#0a192f;color:#fff">
+      <div><h3 style="color:#fff" id="tut-prof-name">Tutorial Learner</h3><small style="color:#94a3b8" id="tut-prof-class"></small></div>
+      <button class="modal-close" style="color:#fff" onclick="OJSchoolsApp.closeModal('modal-tutorial-profile')">&times;</button>
+    </div>
+    <div class="modal-body" id="tut-prof-body"></div>
+  </div>
+</div>
+
+<div class="modal-overlay hidden" id="modal-stakeholders-breakdown">
+  <div class="modal-box modal-lg">
+    <div class="bottom-sheet-handle"></div>
+    <div class="modal-header" style="background:linear-gradient(135deg,#78350f,#b45309);color:#fff">
+      <h3 style="color:#fff"><i class="fas fa-handshake"></i> &nbsp;Stakeholders Revenue Portfolio</h3>
+      <button class="modal-close" style="color:#fff" onclick="OJSchoolsApp.closeModal('modal-stakeholders-breakdown')">&times;</button>
+    </div>
+    <div class="modal-body" id="stakeholders-breakdown-body"></div>
+  </div>
+</div>
+
+<!-- About BursarIQ Modal -->
+<div class="modal-overlay hidden" id="modal-about-bursariq">
+  <div class="modal-box">
+    <div class="bottom-sheet-handle"></div>
+    <div class="modal-header" style="background:#0a192f;color:#fff">
+      <h3 style="color:#fff">BursarIQ Institutional Financial Engine</h3>
+      <button class="modal-close" style="color:#fff" onclick="OJSchoolsApp.closeModal('modal-about-bursariq')">&times;</button>
+    </div>
+    <div class="modal-body" style="text-align:center">
+      <div style="background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:18px;margin-bottom:14px">
+        <img src="assets/images/bursariq-logo.png" alt="BursarIQ" style="max-height:46px;width:auto;margin:0 auto 10px;display:block">
+        <span style="background:#ecfdf5;color:#065f46;padding:3px 12px;border-radius:20px;font-size:11px;font-weight:700">Enterprise Edition &bull; Active for OJ SCHOOLS</span>
+      </div>
+      <p style="font-size:12.5px;color:#475569;line-height:1.5">Arrears-First Ledger &bull; Multi-Device Cloud Firestore Sync &bull; Staff Payroll &amp; Loans &bull; Tutorial Stakeholders Division &bull; 4-per-A4 Next-Term Fee Bills.</p>
+    </div>
+    <div class="modal-footer">
+      <button type="button" class="btn-primary" onclick="OJSchoolsApp.closeModal('modal-about-bursariq')">Close</button>
     </div>
   </div>
 </div>

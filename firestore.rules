@@ -50,12 +50,21 @@ rules_version = '2';
 //      - termFeePaid: number (optional, >= 0, <= 100,000,000)
 //      - otherFeesPaid: number (optional, >= 0, <= 100,000,000)
 //      - method: string (required, 1-30 chars)
+//      - paymentMethod: string (optional, 1-30 chars)
+//      - reference: string (optional, 0-100 chars)
 //      - date: string / timestamp (required, <= 50 chars)
 //      - category: string (optional, 1-50 chars)
+//      - categoryName: string (optional, 1-150 chars)
 //      - recordedBy: string (required, 1-100 chars)
 //      - notes: string (optional, 0-500 chars)
+//      - description: string (optional, 0-500 chars)
+//      - details: string / map (optional, <= 1,000 chars or <= 30 keys)
+//      - items: list (optional, <= 50 items)
+//      - itemCount: number (optional, >= 0, <= 1,000)
 //      - academicSession: string (optional, 1-20 chars)
+//      - session: string (optional, 1-20 chars)
 //      - term: string (optional, 1-20 chars)
+//      - timestamp: number / string / timestamp (optional)
 //      - createdAt: timestamp / string (optional, immutable)
 //      - updatedAt: timestamp / string (optional)
 //
@@ -69,13 +78,23 @@ rules_version = '2';
 //      - category: string (required, 1-50 chars)
 //      - period: string (required, enum: ['daily', 'weekly', 'monthly', 'termly', 'session', 'one_time'])
 //      - section: string (required, enum: ['general', 'primary', 'junior', 'senior', 'tutorial'])
+//      - account: string (optional, 1-50 chars)
+//      - accountName: string (optional, 1-100 chars)
 //      - date: string / timestamp (required, <= 50 chars)
 //      - recordedBy: string (required, 1-100 chars)
 //      - approvedBy: string (optional, 1-100 chars)
 //      - receiptUrl: string (optional, 1-500 chars)
 //      - status: string (optional, 1-30 chars)
+//      - paymentMethod: string (optional, 1-30 chars)
+//      - notes: string (optional, 0-500 chars)
 //      - academicSession: string (optional, 1-20 chars)
+//      - session: string (optional, 1-20 chars)
 //      - term: string (optional, 1-20 chars)
+//      - isLoanLinked: bool (optional)
+//      - loanId: string (optional, 1-50 chars)
+//      - loanRef: string (optional, 1-50 chars)
+//      - staffId: string (optional, 1-50 chars)
+//      - timestamp: timestamp / string / number (optional)
 //      - createdAt: timestamp / string (optional, immutable)
 //      - updatedAt: timestamp / string (optional)
 //
@@ -110,6 +129,54 @@ rules_version = '2';
 //      - remarks: string (optional, 0-500 chars)
 //      - createdAt: timestamp / string (optional, immutable)
 //      - updatedAt: timestamp / string (optional)
+//
+// 6. Collection: tutorialStudents
+//    Document ID: {studentId}
+//    Fields:
+//      - id: string (optional, 1-50 chars, immutable on update)
+//      - regNo: string (optional, 1-30 chars)
+//      - firstName: string (required, 1-50 chars)
+//      - lastName: string (required, 1-50 chars)
+//      - gender: string (optional, enum: ['Male', 'Female', 'Other', 'male', 'female'])
+//      - tutorialClass: string (required, enum: ['JSS 3', 'SS 3'])
+//      - className: string (optional, 1-60 chars)
+//      - monthlyFee: number (required, >= 0, <= 100,000,000)
+//      - startMonth: string (optional, 1-30 chars)
+//      - phone: string (optional, 1-25 chars)
+//      - parentName: string (optional, 1-100 chars)
+//      - parentPhone: string (optional, 1-25 chars)
+//      - parentEmail: string (optional, valid email format, <= 100 chars)
+//      - schoolAttended: string (optional, 1-150 chars)
+//      - status: string (required, enum: ['Active', 'Inactive', 'Suspended', 'Withdrawn', 'Graduated', 'Completed'])
+//      - enrolledDate: timestamp / string (optional, <= 50 chars)
+//      - notes: string (optional, 0-500 chars)
+//      - createdAt: timestamp / string / number (optional, immutable on update)
+//      - updatedAt: timestamp / string / number (optional)
+//
+// 7. Collection: tutorialPayments
+//    Document ID: {paymentId}
+//    Fields:
+//      - id: string (optional, 1-50 chars, immutable on update)
+//      - receiptNo: string (required, 1-50 chars, immutable on update)
+//      - receiptNumber: string (optional, 1-50 chars)
+//      - studentId: string (required, 1-50 chars, immutable on update)
+//      - studentName: string (required, 1-100 chars)
+//      - tutorialClass: string (optional, enum: ['JSS 3', 'SS 3'])
+//      - className: string (optional, 1-60 chars)
+//      - category: string (optional, 1-50 chars)
+//      - categoryName: string (optional, 1-150 chars)
+//      - month: string (optional, 1-30 chars)
+//      - monthLabel: string (optional, 1-60 chars)
+//      - monthsCovered: list (optional, <= 24 string items)
+//      - amount: number (required, > 0, <= 100,000,000)
+//      - paymentMethod: string (optional, 1-30 chars)
+//      - method: string (optional, 1-30 chars)
+//      - reference: string (optional, 0-100 chars)
+//      - date: timestamp / string (required, <= 50 chars)
+//      - recordedBy: string (optional, 1-100 chars)
+//      - notes: string (optional, 0-500 chars)
+//      - createdAt: timestamp / string / number (optional, immutable on update)
+//      - updatedAt: timestamp / string / number (optional)
 //
 // ===============================================================
 
@@ -211,6 +278,12 @@ service cloud.firestore {
       return (val is timestamp) || (val is string && val.size() <= maxLen);
     }
 
+    function isValidTimestampStringOrNumber(val, maxLen) {
+      return (val is timestamp) ||
+             (val is number && val >= 0) ||
+             (val is string && val.size() <= maxLen);
+    }
+
     function isValidOptionalEmail(data, field) {
       return !(field in data) ||
         data[field] == '' ||
@@ -271,8 +344,9 @@ service cloud.firestore {
       let allowedFields = [
         'id', 'receiptNumber', 'receiptNo', 'studentId', 'studentName', 'studentClass',
         'studentRegNo', 'section', 'amount', 'arrearsDeducted', 'termFeePaid',
-        'otherFeesPaid', 'method', 'date', 'category', 'categoryName', 'recordedBy', 'notes',
-        'academicSession', 'term', 'items', 'description', 'createdAt', 'updatedAt', 'timestamp'
+        'otherFeesPaid', 'method', 'paymentMethod', 'reference', 'date', 'category',
+        'categoryName', 'recordedBy', 'notes', 'academicSession', 'session', 'term',
+        'items', 'itemCount', 'description', 'details', 'createdAt', 'updatedAt', 'timestamp'
       ];
       let requiredFields = [
         'receiptNumber', 'studentId', 'studentName', 'amount',
@@ -287,6 +361,8 @@ service cloud.firestore {
              isValidString(data.studentName, 1, 100) &&
              (data.amount is number && data.amount > 0 && data.amount <= 100000000) &&
              isValidString(data.method, 1, 30) &&
+             isValidOptionalString(data, 'paymentMethod', 1, 30) &&
+             isValidOptionalString(data, 'reference', 0, 100) &&
              isValidTimestampOrString(data.date, 50) &&
              isValidString(data.recordedBy, 1, 100) &&
              isValidOptionalString(data, 'studentClass', 1, 30) &&
@@ -298,11 +374,14 @@ service cloud.firestore {
              isValidOptionalString(data, 'category', 1, 50) &&
              isValidOptionalString(data, 'categoryName', 1, 150) &&
              isValidOptionalString(data, 'description', 0, 500) &&
+             (!('details' in data) || (data.details is string && data.details.size() <= 1000) || (data.details is map && data.details.keys().size() <= 30)) &&
              isValidOptionalString(data, 'notes', 0, 500) &&
              isValidOptionalString(data, 'academicSession', 1, 20) &&
+             isValidOptionalString(data, 'session', 1, 20) &&
              isValidOptionalString(data, 'term', 1, 20) &&
              isValidOptionalString(data, 'id', 1, 50) &&
-             (!('items' in data) || data.items is list) &&
+             (!('items' in data) || (data.items is list && data.items.size() <= 50)) &&
+             isValidOptionalNumber(data, 'itemCount', 0, 1000) &&
              (!('timestamp' in data) || data.timestamp is number) &&
              (!('createdAt' in data) || isValidTimestampOrString(data.createdAt, 50)) &&
              (!('updatedAt' in data) || isValidTimestampOrString(data.updatedAt, 50));
@@ -319,8 +398,10 @@ service cloud.firestore {
     function isValidExpense(data) {
       let allowedFields = [
         'id', 'title', 'description', 'amount', 'category', 'period',
-        'section', 'date', 'recordedBy', 'approvedBy', 'receiptUrl',
-        'status', 'academicSession', 'term', 'createdAt', 'updatedAt'
+        'section', 'account', 'accountName', 'date', 'recordedBy', 'approvedBy',
+        'receiptUrl', 'status', 'paymentMethod', 'notes', 'academicSession',
+        'session', 'term', 'isLoanLinked', 'loanId', 'loanRef', 'staffId',
+        'timestamp', 'createdAt', 'updatedAt'
       ];
       let requiredFields = [
         'title', 'amount', 'category', 'period', 'section', 'date', 'recordedBy'
@@ -333,15 +414,25 @@ service cloud.firestore {
              isValidString(data.category, 1, 50) &&
              (data.period in ['daily', 'weekly', 'monthly', 'termly', 'session', 'one_time']) &&
              (data.section in ['general', 'primary', 'junior', 'senior', 'tutorial']) &&
+             isValidOptionalString(data, 'account', 1, 50) &&
+             isValidOptionalString(data, 'accountName', 1, 100) &&
              isValidTimestampOrString(data.date, 50) &&
              isValidString(data.recordedBy, 1, 100) &&
              isValidOptionalString(data, 'description', 0, 500) &&
              isValidOptionalString(data, 'approvedBy', 1, 100) &&
              isValidOptionalString(data, 'receiptUrl', 1, 500) &&
              isValidOptionalString(data, 'status', 1, 30) &&
+             isValidOptionalString(data, 'paymentMethod', 1, 30) &&
+             isValidOptionalString(data, 'notes', 0, 500) &&
              isValidOptionalString(data, 'academicSession', 1, 20) &&
+             isValidOptionalString(data, 'session', 1, 20) &&
              isValidOptionalString(data, 'term', 1, 20) &&
+             (!('isLoanLinked' in data) || data.isLoanLinked is bool) &&
+             isValidOptionalString(data, 'loanId', 1, 50) &&
+             isValidOptionalString(data, 'loanRef', 1, 50) &&
+             isValidOptionalString(data, 'staffId', 1, 50) &&
              isValidOptionalString(data, 'id', 1, 50) &&
+             (!('timestamp' in data) || isValidTimestampStringOrNumber(data.timestamp, 50)) &&
              (!('createdAt' in data) || isValidTimestampOrString(data.createdAt, 50)) &&
              (!('updatedAt' in data) || isValidTimestampOrString(data.updatedAt, 50));
     }
@@ -404,6 +495,93 @@ service cloud.firestore {
       return (!('createdAt' in resource.data) || !('createdAt' in request.resource.data) || request.resource.data.createdAt == resource.data.createdAt) &&
              (!('id' in resource.data) || !('id' in request.resource.data) || request.resource.data.id == resource.data.id) &&
              (!('studentId' in resource.data) || request.resource.data.studentId == resource.data.studentId);
+    }
+
+    // --- Tutorial Students Validator ---
+    function isValidTutorialStudent(data) {
+      let allowedFields = [
+        'id', 'regNo', 'firstName', 'lastName', 'gender', 'tutorialClass', 'className',
+        'monthlyFee', 'startMonth', 'phone', 'parentName', 'parentPhone', 'parentEmail',
+        'schoolAttended', 'status', 'enrolledDate', 'notes', 'createdAt', 'updatedAt'
+      ];
+      let requiredFields = [
+        'firstName', 'lastName', 'tutorialClass', 'monthlyFee', 'status'
+      ];
+
+      return hasOnlyAllowedFields(data, allowedFields) &&
+             hasRequiredFields(data, requiredFields) &&
+             isValidOptionalString(data, 'id', 1, 50) &&
+             isValidOptionalString(data, 'regNo', 1, 30) &&
+             isValidString(data.firstName, 1, 50) &&
+             isValidString(data.lastName, 1, 50) &&
+             (!('gender' in data) || data.gender == '' || (data.gender in ['Male', 'Female', 'Other', 'male', 'female'])) &&
+             (data.tutorialClass in ['JSS 3', 'SS 3']) &&
+             isValidOptionalString(data, 'className', 1, 60) &&
+             (data.monthlyFee is number && data.monthlyFee >= 0 && data.monthlyFee <= 100000000) &&
+             isValidOptionalString(data, 'startMonth', 1, 30) &&
+             isValidOptionalString(data, 'phone', 1, 25) &&
+             isValidOptionalString(data, 'parentName', 1, 100) &&
+             isValidOptionalString(data, 'parentPhone', 1, 25) &&
+             isValidOptionalEmail(data, 'parentEmail') &&
+             isValidOptionalString(data, 'schoolAttended', 1, 150) &&
+             (data.status in ['Active', 'Inactive', 'Suspended', 'Withdrawn', 'Graduated', 'Completed']) &&
+             (!('enrolledDate' in data) || isValidTimestampOrString(data.enrolledDate, 50)) &&
+             isValidOptionalString(data, 'notes', 0, 500) &&
+             (!('createdAt' in data) || isValidTimestampStringOrNumber(data.createdAt, 50)) &&
+             (!('updatedAt' in data) || isValidTimestampStringOrNumber(data.updatedAt, 50));
+    }
+
+    function areTutorialStudentImmutableFieldsUnchanged() {
+      return (!('createdAt' in resource.data) || (('createdAt' in request.resource.data) && request.resource.data.createdAt == resource.data.createdAt)) &&
+             (!('id' in resource.data) || (('id' in request.resource.data) && request.resource.data.id == resource.data.id));
+    }
+
+    // --- Tutorial Payments Validator ---
+    function isValidTutorialPayment(data) {
+      let allowedFields = [
+        'id', 'receiptNo', 'receiptNumber', 'studentId', 'studentName',
+        'tutorialClass', 'className', 'category', 'categoryName', 'month',
+        'monthLabel', 'monthsCovered', 'amount', 'paymentMethod', 'method',
+        'reference', 'date', 'recordedBy', 'notes', 'createdAt', 'updatedAt'
+      ];
+      let requiredFields = [
+        'receiptNo', 'studentId', 'studentName', 'amount', 'date'
+      ];
+
+      return hasOnlyAllowedFields(data, allowedFields) &&
+             hasRequiredFields(data, requiredFields) &&
+             isValidOptionalString(data, 'id', 1, 50) &&
+             isValidString(data.receiptNo, 1, 50) &&
+             isValidOptionalString(data, 'receiptNumber', 1, 50) &&
+             isValidString(data.studentId, 1, 50) &&
+             isValidString(data.studentName, 1, 100) &&
+             (!('tutorialClass' in data) || (data.tutorialClass in ['JSS 3', 'SS 3'])) &&
+             isValidOptionalString(data, 'className', 1, 60) &&
+             isValidOptionalString(data, 'category', 1, 50) &&
+             isValidOptionalString(data, 'categoryName', 1, 150) &&
+             isValidOptionalString(data, 'month', 1, 30) &&
+             isValidOptionalString(data, 'monthLabel', 1, 60) &&
+             (!('monthsCovered' in data) || (
+               data.monthsCovered is list &&
+               data.monthsCovered.size() <= 24 &&
+               (data.monthsCovered.size() == 0 || (data.monthsCovered[0] is string && data.monthsCovered[0].size() <= 40))
+             )) &&
+             (data.amount is number && data.amount > 0 && data.amount <= 100000000) &&
+             isValidOptionalString(data, 'paymentMethod', 1, 30) &&
+             isValidOptionalString(data, 'method', 1, 30) &&
+             isValidOptionalString(data, 'reference', 0, 100) &&
+             isValidTimestampOrString(data.date, 50) &&
+             isValidOptionalString(data, 'recordedBy', 1, 100) &&
+             isValidOptionalString(data, 'notes', 0, 500) &&
+             (!('createdAt' in data) || isValidTimestampStringOrNumber(data.createdAt, 50)) &&
+             (!('updatedAt' in data) || isValidTimestampStringOrNumber(data.updatedAt, 50));
+    }
+
+    function areTutorialPaymentImmutableFieldsUnchanged() {
+      return (!('createdAt' in resource.data) || (('createdAt' in request.resource.data) && request.resource.data.createdAt == resource.data.createdAt)) &&
+             (!('id' in resource.data) || (('id' in request.resource.data) && request.resource.data.id == resource.data.id)) &&
+             (!('receiptNo' in resource.data) || (('receiptNo' in request.resource.data) && request.resource.data.receiptNo == resource.data.receiptNo)) &&
+             (!('studentId' in resource.data) || (('studentId' in request.resource.data) && request.resource.data.studentId == resource.data.studentId));
     }
 
     // ===============================================================
@@ -510,6 +688,22 @@ service cloud.firestore {
     match /deletedRecords/{recordId} {
       allow read: if isStaff();
       allow create, update: if isStaff();
+      allow delete: if isAdmin();
+    }
+
+    // 14. TUTORIAL STUDENTS (JSS 3 BECE & SS 3 WAEC)
+    match /tutorialStudents/{studentId} {
+      allow read: if isStaff();
+      allow create: if isStaff() && isValidTutorialStudent(request.resource.data);
+      allow update: if isStaff() && isValidTutorialStudent(request.resource.data) && areTutorialStudentImmutableFieldsUnchanged();
+      allow delete: if isAdmin();
+    }
+
+    // 15. TUTORIAL PAYMENTS LEDGER
+    match /tutorialPayments/{paymentId} {
+      allow read: if isStaff();
+      allow create: if isBursar() && isValidTutorialPayment(request.resource.data);
+      allow update: if isBursar() && isValidTutorialPayment(request.resource.data) && areTutorialPaymentImmutableFieldsUnchanged();
       allow delete: if isAdmin();
     }
 

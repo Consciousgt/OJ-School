@@ -167,8 +167,9 @@ const OJSchoolsFirebase = {
       return this._pickFields(clean, [
         "id", "receiptNumber", "receiptNo", "studentId", "studentName", "studentClass",
         "studentRegNo", "section", "amount", "arrearsDeducted", "termFeePaid",
-        "otherFeesPaid", "method", "date", "category", "categoryName", "recordedBy", "notes",
-        "academicSession", "term", "items", "description", "createdAt", "updatedAt", "timestamp"
+        "otherFeesPaid", "method", "paymentMethod", "reference", "date", "category", "categoryName",
+        "recordedBy", "notes", "academicSession", "session", "term", "items", "itemCount",
+        "description", "details", "createdAt", "updatedAt", "timestamp"
       ]);
     } else if (colName === "expenses") {
       clean.title      = String(clean.title || clean.description || clean.category || "Expense").slice(0, 100);
@@ -181,8 +182,32 @@ const OJSchoolsFirebase = {
       clean.date       = clean.date || new Date().toISOString().split("T")[0];
       return this._pickFields(clean, [
         "id", "title", "description", "amount", "category", "period",
-        "section", "date", "recordedBy", "approvedBy", "receiptUrl",
-        "status", "academicSession", "term", "createdAt", "updatedAt"
+        "section", "account", "accountName", "date", "recordedBy", "approvedBy", "receiptUrl",
+        "status", "paymentMethod", "notes", "academicSession", "session", "term",
+        "isLoanLinked", "loanId", "loanRef", "staffId", "timestamp", "createdAt", "updatedAt"
+      ]);
+    } else if (colName === "tutorialStudents") {
+      clean.firstName     = String(clean.firstName || "Student").slice(0, 50);
+      clean.lastName      = String(clean.lastName || "Learner").slice(0, 50);
+      clean.tutorialClass = clean.tutorialClass === "SS 3" ? "SS 3" : "JSS 3";
+      clean.monthlyFee    = Math.max(0, Number(clean.monthlyFee) || 0);
+      clean.status        = clean.status || "Active";
+      return this._pickFields(clean, [
+        "id", "regNo", "firstName", "lastName", "gender", "tutorialClass", "className",
+        "monthlyFee", "startMonth", "phone", "parentName", "parentPhone", "parentEmail",
+        "schoolAttended", "status", "enrolledDate", "notes", "createdAt", "updatedAt"
+      ]);
+    } else if (colName === "tutorialPayments") {
+      clean.receiptNo     = String(clean.receiptNo || clean.receiptNumber || ("TUT-" + Date.now())).slice(0, 50);
+      clean.receiptNumber = String(clean.receiptNumber || clean.receiptNo).slice(0, 50);
+      clean.studentId     = String(clean.studentId || "UNKNOWN").slice(0, 50);
+      clean.studentName   = String(clean.studentName || "Learner").slice(0, 100);
+      clean.amount        = Math.max(0.01, Number(clean.amount) || 0);
+      clean.date          = clean.date || new Date().toISOString().split("T")[0];
+      return this._pickFields(clean, [
+        "id", "receiptNo", "receiptNumber", "studentId", "studentName", "tutorialClass", "className",
+        "category", "categoryName", "month", "monthLabel", "monthsCovered", "amount",
+        "paymentMethod", "method", "reference", "date", "recordedBy", "notes", "createdAt", "updatedAt"
       ]);
     } else if (colName === "auditLogs") {
       clean.action      = String(clean.action || "GENERAL_ACTION").slice(0, 50);
@@ -292,7 +317,7 @@ const OJSchoolsFirebase = {
     }
 
     // 2. Process pending offline uploads across all collections (Batched for speed & quota efficiency)
-    const collections = ["students", "payments", "expenses", "stocks", "stockSales", "stockRestocks", "staff", "salaries", "staffLoans"];
+    const collections = ["students", "payments", "expenses", "stocks", "stockSales", "stockRestocks", "staff", "salaries", "staffLoans", "tutorialStudents", "tutorialPayments"];
     for (const colName of collections) {
       const list = Array.isArray(localDb[colName]) ? localDb[colName] : [];
       const pendingItems = list.filter(item => item && item._pendingUpload === true);
@@ -369,7 +394,7 @@ const OJSchoolsFirebase = {
     this._setSyncStatus("syncing", "Syncing Cloud...");
 
     try {
-      const collections = ["students", "payments", "expenses", "stocks", "stockSales", "stockRestocks", "staff", "salaries", "staffLoans"];
+      const collections = ["students", "payments", "expenses", "stocks", "stockSales", "stockRestocks", "staff", "salaries", "staffLoans", "tutorialStudents", "tutorialPayments"];
       const dbRef = window.OJSchoolsDB || window.RichVineDB;
       const localDb = dbRef ? dbRef.get() : {};
       let changed = false;
@@ -789,6 +814,64 @@ const OJSchoolsFirebase = {
     }
   },
 
+  async saveTutorialStudent(student) {
+    if (!student || !student.id || !db) return;
+    try {
+      await this._ensureAuth();
+      const clean = this._sanitize(student, "tutorialStudents");
+      await setDoc(doc(db, "tutorialStudents", student.id), clean, { merge: true });
+      this._markUploadState("tutorialStudents", student.id, false);
+      this._setSyncStatus("synced", "Cloud Synced");
+    } catch (e) {
+      console.warn("[OJ Firebase] saveTutorialStudent failed:", e.code || "", e.message);
+      this._markUploadState("tutorialStudents", student.id, true);
+    }
+  },
+
+  async deleteTutorialStudent(id) {
+    if (!id || !db) return;
+    try {
+      await this._ensureAuth();
+      await deleteDoc(doc(db, "tutorialStudents", id));
+      await this.recordCloudDeletion("tutorialStudents", id);
+    } catch (e) {
+      const dbRef = window.OJSchoolsDB || window.RichVineDB;
+      const localDb = dbRef ? dbRef.get() : {};
+      if (!localDb._pendingDeletes) localDb._pendingDeletes = [];
+      localDb._pendingDeletes.push({ col: "tutorialStudents", id });
+      if (dbRef) dbRef.save(localDb, false);
+    }
+  },
+
+  async saveTutorialPayment(payment) {
+    if (!payment || !payment.id || !db) return;
+    try {
+      await this._ensureAuth();
+      const clean = this._sanitize(payment, "tutorialPayments");
+      await setDoc(doc(db, "tutorialPayments", payment.id), clean, { merge: true });
+      this._markUploadState("tutorialPayments", payment.id, false);
+      this._setSyncStatus("synced", "Cloud Synced");
+    } catch (e) {
+      console.warn("[OJ Firebase] saveTutorialPayment failed:", e.code || "", e.message);
+      this._markUploadState("tutorialPayments", payment.id, true);
+    }
+  },
+
+  async deleteTutorialPayment(id) {
+    if (!id || !db) return;
+    try {
+      await this._ensureAuth();
+      await deleteDoc(doc(db, "tutorialPayments", id));
+      await this.recordCloudDeletion("tutorialPayments", id);
+    } catch (e) {
+      const dbRef = window.OJSchoolsDB || window.RichVineDB;
+      const localDb = dbRef ? dbRef.get() : {};
+      if (!localDb._pendingDeletes) localDb._pendingDeletes = [];
+      localDb._pendingDeletes.push({ col: "tutorialPayments", id });
+      if (dbRef) dbRef.save(localDb, false);
+    }
+  },
+
   async saveLog(log) {
     if (!log || !log.id || !db) return;
     try {
@@ -805,7 +888,7 @@ const OJSchoolsFirebase = {
     this._realtimeActive = true;
     console.info("[OJ Firebase] Multi-device realtime listeners starting...");
 
-    const collections = ["students", "payments", "expenses", "staff", "salaries", "staffLoans", "stocks", "stockSales"];
+    const collections = ["students", "payments", "expenses", "staff", "salaries", "staffLoans", "stocks", "stockSales", "tutorialStudents", "tutorialPayments"];
     collections.forEach(colName => {
       try {
         onSnapshot(collection(db, colName), snap => {

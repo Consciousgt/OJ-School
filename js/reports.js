@@ -1686,7 +1686,7 @@ const OJSchoolsReports = (() => {
     <div class="excel-footer">
       <div>
         <b>Auditing &amp; Compliance:</b> All salary expenditures verified against bank transaction logs &amp; cash disbursement vouchers.<br>
-        OJ Schools College &bull; 5-7 Olukayode Street, Imoro, Ogijo, Ogun State &bull; Contact: 09053126809
+        ${(getCfg().schoolName || "OJ SCHOOLS")} &bull; ${(getCfg().address || "Lagos / Ogun State, Nigeria")} &bull; Contact: ${(getCfg().phone || "08031234567")}
       </div>
       <div style="text-align:right">
         <b>Bursar Signature:</b> _________________________ &nbsp;&nbsp;&nbsp;
@@ -1697,24 +1697,835 @@ const OJSchoolsReports = (() => {
 </body>
 </html>`;
 
-    printHtmlDocument(html, `OJ Schools_College_Salary_Report_${targetYear}`);
+    printHtmlDocument(html, `OJ_Schools_Salary_Report_${targetYear}`);
   }
 
-  
+  // ── Shared Report Utilities ─────────────────────────────────────────────────
+  function getDateRange(timeframe) {
+    const now = new Date();
+    const today = now.toISOString().split("T")[0];
+    let startDate = null, label = "All Time";
+    if (timeframe === "daily") {
+      startDate = today;
+      label = "Today (" + now.toLocaleDateString("en-GB") + ")";
+    } else if (timeframe === "weekly") {
+      const d = new Date();
+      d.setDate(d.getDate() - 6);
+      startDate = d.toISOString().split("T")[0];
+      label = "This Week (Last 7 Days)";
+    } else if (timeframe === "monthly") {
+      startDate = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-01`;
+      label = now.toLocaleString("default", { month: "long", year: "numeric" });
+    } else if (timeframe === "termly") {
+      const cfg = getCfg();
+      startDate = cfg.termStartDate || "2026-09-01";
+      label = `${cfg.currentTerm || "1st Term"} ${cfg.currentSession || "2026/2027"}`;
+    } else if (timeframe === "session") {
+      const cfg = getCfg();
+      startDate = cfg.sessionStartDate || "2026-09-01";
+      label = `Full Session ${cfg.currentSession || "2026/2027"}`;
+    }
+    return { startDate, endDate: today, label };
+  }
 
-return {
+  function triggerDownload(csvContent, filename) {
+    downloadCSV(csvContent, filename);
+  }
+
+  function _esc(str) {
+    return String(str ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  }
+
+  function amountToWords(n) {
+    const val = Math.floor(Math.abs(Number(n) || 0));
+    if (val === 0) return "Zero Naira Only";
+    const ones = ["", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten", "Eleven", "Twelve", "Thirteen", "Fourteen", "Fifteen", "Sixteen", "Seventeen", "Eighteen", "Nineteen"];
+    const tens = ["", "", "Twenty", "Thirty", "Forty", "Fifty", "Sixty", "Seventh".replace("th", "y"), "Eighty", "Ninety"];
+    function conv(x) {
+      if (x < 20) return ones[x];
+      if (x < 100) return tens[Math.floor(x / 10)] + (x % 10 ? " " + ones[x % 10] : "");
+      if (x < 1000) return ones[Math.floor(x / 100)] + " Hundred" + (x % 100 ? " and " + conv(x % 100) : "");
+      if (x < 1000000) return conv(Math.floor(x / 1000)) + " Thousand" + (x % 1000 ? " " + conv(x % 1000) : "");
+      return conv(Math.floor(x / 1000000)) + " Million" + (x % 1000000 ? " " + conv(x % 1000000) : "");
+    }
+    return `${conv(val)} Naira Only`;
+  }
+
+  // ── 1. Student Financial Statement ─────────────────────────────────────────
+  function printStudentStatement(studentId) {
+    const bal = OJSchoolsDB.getStudentBalance(studentId);
+    if (!bal) return alert("Student record not found.");
+    const { student: s } = bal;
+    const cfg = getCfg();
+    const cur = cfg.currency || "₦";
+    const payments = OJSchoolsDB.getPayments({ studentId: s.id });
+    const termExpected = bal.termFee ?? bal.termFeeExpected ?? Number(s.termFee || 0);
+    const totalPaid = bal.totalPaid ?? bal.totalPaidAll ?? 0;
+    const arrearsRem = bal.arrearsRemaining ?? bal.arrearsBalance ?? 0;
+
+    const rows = payments.map((p, i) => `
+      <tr style="${i % 2 ? "background:#f8fafc" : ""}">
+        <td>${p.date || "—"}</td>
+        <td style="font-family:monospace;font-weight:700">${_esc(p.receiptNumber || p.receiptNo || "—")}</td>
+        <td>${_esc(p.categoryName || p.category || "School Fees")}</td>
+        <td>${_esc(p.method || p.paymentMethod || "Transfer")}</td>
+        <td style="font-size:11px;color:#475569">${_esc(p.notes || p.description || "—")}</td>
+        <td style="text-align:right;font-weight:700;color:#059669">${cur}${fmt(p.amount)}</td>
+      </tr>`).join("");
+
+    const html = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Financial Statement - ${_esc(s.firstName)} ${_esc(s.lastName)}</title>
+      <style>
+        *{box-sizing:border-box;margin:0;padding:0}
+        body{font-family:'Segoe UI',Arial,sans-serif;background:#f1f5f9;color:#0f172a;padding:18px}
+        .page{max-width:850px;margin:0 auto;background:#fff;padding:28px;border-radius:12px;box-shadow:0 4px 20px rgba(0,0,0,.08)}
+        .hdr{display:flex;justify-content:space-between;align-items:center;border-bottom:3px solid #0a192f;padding-bottom:14px;margin-bottom:16px}
+        .hdr h1{font-size:20px;color:#0a192f;font-weight:900}
+        .hdr p{font-size:11.5px;color:#64748b;margin-top:2px}
+        .badge{padding:6px 12px;border-radius:999px;font-size:11px;font-weight:800;text-transform:uppercase}
+        .cleared{background:#dcfce7;color:#15803d}.pending{background:#fee2e2;color:#b91c1c}
+        .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;background:#f8fafc;border:1px solid #e2e8f0;padding:12px;border-radius:8px;margin-bottom:16px}
+        .kpi-lbl{font-size:10px;text-transform:uppercase;color:#64748b;font-weight:700}
+        .kpi-val{font-size:15px;font-weight:800;margin-top:2px}
+        table{width:100%;border-collapse:collapse;font-size:12px;margin-top:10px}
+        th{background:#0a192f;color:#fff;padding:8px;text-align:left;font-size:11px}
+        td{padding:8px;border-bottom:1px solid #e2e8f0}
+        .btn{margin-top:16px;padding:9px 22px;background:#059669;color:#fff;border:none;border-radius:8px;font-weight:700;cursor:pointer}
+        @media print{.no-print{display:none!important}body{padding:0;background:#fff}.page{box-shadow:none}}
+      </style></head><body><div class="page">
+        <div class="hdr">
+          <div><h1>${_esc(cfg.schoolName)} — Student Financial Statement</h1><p>${_esc(cfg.address)} &bull; ${cfg.currentSession || "2026/2027"} (${cfg.currentTerm || "1st Term"})</p></div>
+          <span class="badge ${bal.totalOutstanding <= 0 ? "cleared" : "pending"}">${bal.totalOutstanding <= 0 ? "100% Cleared" : "Outstanding Balance"}</span>
+        </div>
+        <div style="margin-bottom:14px;font-size:13px;line-height:1.6">
+          <b>Learner:</b> ${_esc(s.firstName)} ${_esc(s.lastName)} &nbsp;|&nbsp; <b>Reg No:</b> <code>${_esc(s.regNo)}</code> &nbsp;|&nbsp; <b>Class:</b> ${_esc(s.currentClass)} &nbsp;|&nbsp; <b>Guardian:</b> ${_esc(s.parentName || "—")} (${_esc(s.parentPhone || "—")})
+        </div>
+        <div class="grid">
+          <div><div class="kpi-lbl">Term Tuition Expected</div><div class="kpi-val">${cur}${fmt(termExpected)}</div></div>
+          <div><div class="kpi-lbl">Arrears Remaining</div><div class="kpi-val" style="color:#b45309">${cur}${fmt(arrearsRem)}</div></div>
+          <div><div class="kpi-lbl">Total Paid (All)</div><div class="kpi-val" style="color:#059669">${cur}${fmt(totalPaid)}</div></div>
+          <div><div class="kpi-lbl">Total Outstanding</div><div class="kpi-val" style="color:${bal.totalOutstanding > 0 ? "#dc2626" : "#059669"}">${cur}${fmt(bal.totalOutstanding)}</div></div>
+        </div>
+        <table><thead><tr><th>Date</th><th>Receipt No</th><th>Category</th><th>Method</th><th>Details / Notes</th><th style="text-align:right">Amount</th></tr></thead>
+        <tbody>${rows || '<tr><td colspan="6" style="text-align:center;color:#94a3b8;padding:18px">No payments recorded yet.</td></tr>'}</tbody></table>
+        <div style="margin-top:18px;font-size:11px;color:#64748b;display:flex;justify-content:space-between">
+          <span>Generated on ${new Date().toLocaleString("en-GB")}</span>
+          <span>Powered by <b>BursarIQ</b> &bull; ${_esc(cfg.schoolName)}</span>
+        </div>
+        <button class="btn no-print" onclick="window.print()">Print / Save Statement PDF</button>
+      </div></body></html>`;
+    printHtmlDocument(html, `Statement_${s.regNo || s.firstName}`);
+  }
+
+  // ── 2. Filtered CSV Aliases & Downloads ───────────────────────────────────
+  function downloadPaymentsCSV(timeframe, sectionId, classFilter, categoryFilter) {
+    const tf = timeframe || document.getElementById("report-timeframe")?.value || "all";
+    const { startDate, endDate } = getDateRange(tf);
+    const payments = OJSchoolsDB.getPayments({
+      ...(startDate ? { startDate, endDate } : {}),
+      ...(sectionId && sectionId !== "All" && sectionId !== "all" ? { section: sectionId } : {}),
+      ...(classFilter && classFilter !== "All" && classFilter !== "all" ? { class: classFilter } : {}),
+      ...(categoryFilter && categoryFilter !== "All" && categoryFilter !== "all" ? { category: categoryFilter } : {})
+    });
+    if (!payments.length) return alert("No payments match the selected filters.");
+    const headers = ["Receipt No", "Date", "Student Name", "Reg No", "Class", "Section", "Category", "Amount", "Method", "Term", "Notes"];
+    const rows = [headers, ...payments.map(p => {
+      const stu = OJSchoolsDB.getStudentById(p.studentId);
+      return [
+        p.receiptNumber || p.receiptNo || "",
+        p.date || "",
+        p.studentName || (stu ? `${stu.firstName} ${stu.lastName}` : ""),
+        stu?.regNo || "",
+        p.studentClass || stu?.currentClass || "",
+        p.section || stu?.section || "",
+        p.categoryName || p.category || "",
+        p.amount || 0,
+        p.method || p.paymentMethod || "",
+        p.term || "",
+        p.notes || p.description || ""
+      ];
+    })];
+    const csv = rows.map(r => r.map(v => `"${String(v ?? "").replace(/"/g, '""')}"`).join(",")).join("\n");
+    downloadCSV(csv, `OJ_Schools_Payments_${new Date().toISOString().split("T")[0]}.csv`);
+  }
+
+  function downloadExpensesCSV(timeframe, period, category, section) {
+    const tf = timeframe || document.getElementById("exp-report-timeframe")?.value || "all";
+    const { startDate, endDate } = getDateRange(tf);
+    const categoryList = Array.isArray(category) ? category : (category && category !== "All" && category !== "all" ? [category] : []);
+    let expenses = OJSchoolsDB.getExpenses({
+      ...(startDate ? { startDate, endDate } : {}),
+      ...(period && period !== "All" && period !== "all" ? { period } : {}),
+      ...(section && section !== "All" && section !== "all" ? { section } : {})
+    });
+    if (categoryList.length > 0) expenses = expenses.filter(e => categoryList.includes(e.category));
+    if (!expenses.length) return alert("No expenses match the selected criteria.");
+    const rows = [["Date", "Description / Title", "Category", "Account / Section", "Type", "Amount", "Method", "Recorded By"],
+      ...expenses.map(e => [e.date || "", e.description || e.title || "", e.category || "", e.accountName || e.section || "", e.period || "", e.amount || 0, e.method || e.paymentMethod || "", e.recordedBy || ""])];
+    const csv = rows.map(r => r.map(v => `"${String(v ?? "").replace(/"/g, '""')}"`).join(",")).join("\n");
+    downloadCSV(csv, `OJ_Schools_Expenses_${new Date().toISOString().split("T")[0]}.csv`);
+  }
+
+  // ── 3. Printable Ledger Statement & Overview Statement ────────────────────
+  function printLedgerStatement(timeframe, sectionId, classFilter, categoryFilter, searchFilter) {
+    const { startDate, endDate, label } = getDateRange(timeframe || "all");
+    const cfg = getCfg();
+    const cur = cfg.currency || "₦";
+    const payments = OJSchoolsDB.getPayments({
+      ...(startDate ? { startDate, endDate } : {}),
+      ...(sectionId && sectionId !== "All" && sectionId !== "all" ? { section: sectionId } : {}),
+      ...(classFilter && classFilter !== "All" && classFilter !== "all" ? { class: classFilter } : {}),
+      ...(categoryFilter && categoryFilter !== "All" && categoryFilter !== "all" ? { category: categoryFilter } : {}),
+      ...(searchFilter ? { search: searchFilter } : {})
+    });
+    if (!payments.length) return alert("No payment records found for the selected filter criteria.");
+    const total = payments.reduce((s, p) => s + Number(p.amount || 0), 0);
+    const rows = payments.map((p, i) => `
+      <tr style="${i % 2 ? "background:#f8fafc" : ""}">
+        <td>${p.date || ""}</td>
+        <td style="font-family:monospace;font-weight:700">${_esc(p.receiptNumber || p.receiptNo || "—")}</td>
+        <td><b>${_esc(p.studentName || "")}</b></td>
+        <td>${_esc(p.studentClass || "")}</td>
+        <td>${_esc(p.categoryName || p.category || "")}</td>
+        <td>${_esc(p.method || p.paymentMethod || "")}</td>
+        <td style="text-align:right;font-weight:700;color:#059669">${cur}${fmt(p.amount)}</td>
+      </tr>`).join("");
+
+    const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Payment Ledger - ${_esc(label)}</title>
+      <style>
+        *{box-sizing:border-box;margin:0;padding:0}
+        body{font-family:'Segoe UI',Arial,sans-serif;background:#f4f7fb;color:#0f172a;padding:18px}
+        .page{max-width:1040px;margin:0 auto;background:#fff;padding:28px;border-radius:12px}
+        .hdr{border-bottom:3px solid #059669;padding-bottom:14px;margin-bottom:18px;display:flex;justify-content:space-between;align-items:flex-end}
+        table{width:100%;border-collapse:collapse;font-size:12px}
+        th{background:#0a192f;color:#fff;padding:9px;text-align:left;font-size:11px}
+        td{padding:8px 9px;border-bottom:1px solid #e2e8f0}
+        .tot td{background:#0a192f;color:#fff;font-weight:800;font-size:13px;padding:10px 9px}
+        .btn{margin-top:16px;padding:9px 22px;background:#0a192f;color:#fff;border:none;border-radius:8px;font-weight:700;cursor:pointer}
+        @media print{.no-print{display:none!important}body{padding:0;background:#fff}}
+      </style></head><body><div class="page">
+        <div class="hdr">
+          <div><h1 style="color:#0a192f;font-size:20px">${_esc(cfg.schoolName)} — Payment Ledger Statement</h1><p style="font-size:12px;color:#64748b">${_esc(label)} &bull; ${payments.length} transaction(s)</p></div>
+          <div style="text-align:right;font-size:12px"><b>Total Collected:</b> <span style="color:#059669;font-size:16px;font-weight:900">${cur}${fmt(total)}</span></div>
+        </div>
+        <table><thead><tr><th>Date</th><th>Receipt No</th><th>Learner</th><th>Class</th><th>Category</th><th>Method</th><th style="text-align:right">Amount (${cur})</th></tr></thead>
+        <tbody>${rows}</tbody>
+        <tfoot><tr class="tot"><td colspan="6">GRAND TOTAL (${payments.length} RECEIPTS)</td><td style="text-align:right;color:#34d399">${cur}${fmt(total)}</td></tr></tfoot></table>
+        <button class="btn no-print" onclick="window.print()">Print Ledger Statement</button>
+      </div></body></html>`;
+    printHtmlDocument(html, `Ledger_Statement_${label}`);
+  }
+
+  function printOverviewStatement(timeframe, sectionId) {
+    const { startDate, endDate, label } = getDateRange(timeframe || "termly");
+    const cfg = getCfg();
+    const cur = cfg.currency || "₦";
+    const summary = OJSchoolsDB.getFinancialSummary({
+      ...(startDate ? { startDate, endDate } : {}),
+      ...(sectionId && sectionId !== "All" && sectionId !== "all" ? { section: sectionId } : {})
+    });
+    const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Executive Financial Summary</title>
+      <style>
+        *{box-sizing:border-box;margin:0;padding:0}
+        body{font-family:'Segoe UI',Arial,sans-serif;background:#f1f5f9;color:#0f172a;padding:18px}
+        .page{max-width:860px;margin:0 auto;background:#fff;padding:28px;border-radius:12px}
+        .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:18px 0}
+        .card{border:1px solid #e2e8f0;border-radius:8px;padding:14px;background:#f8fafc}
+        .lbl{font-size:11px;text-transform:uppercase;color:#64748b;font-weight:700}
+        .val{font-size:19px;font-weight:900;margin-top:4px;color:#0a192f}
+        @media print{.no-print{display:none!important}body{padding:0;background:#fff}}
+      </style></head><body><div class="page">
+        <h1 style="font-size:20px;color:#0a192f">${_esc(cfg.schoolName)} — Executive Overview Statement</h1>
+        <p style="font-size:12px;color:#64748b;margin-top:4px">Period: ${_esc(label)} &bull; Generated: ${new Date().toLocaleString("en-GB")}</p>
+        <div class="grid">
+          <div class="card"><div class="lbl">Fee Revenue Collected</div><div class="val" style="color:#059669">${cur}${fmt(summary.totalIncome || 0)}</div></div>
+          <div class="card"><div class="lbl">Total Operating Expenses</div><div class="val" style="color:#dc2626">${cur}${fmt(summary.totalExpenses || 0)}</div></div>
+          <div class="card"><div class="lbl">Net Surplus / Position</div><div class="val" style="color:${(summary.netBalance || 0) >= 0 ? "#059669" : "#dc2626"}">${cur}${fmt(summary.netBalance || 0)}</div></div>
+          <div class="card"><div class="lbl">Total Arrears / Outstanding</div><div class="val" style="color:#b45309">${cur}${fmt(summary.totalOutstanding || 0)}</div></div>
+          <div class="card"><div class="lbl">Cleared Learners</div><div class="val">${summary.clearedCount || 0} / ${summary.totalStudents || 0}</div></div>
+          <div class="card"><div class="lbl">Tutorial Division Revenue</div><div class="val" style="color:#0284c7">${cur}${fmt(summary.tutorialRevenue || 0)}</div></div>
+        </div>
+        <button class="no-print" onclick="window.print()" style="padding:10px 22px;background:#0a192f;color:#fff;border:none;border-radius:8px;font-weight:700;cursor:pointer">Print Statement</button>
+      </div></body></html>`;
+    printHtmlDocument(html, `Overview_Statement_${label}`);
+  }
+
+  // ── 4. Category Bills per Class Matrix Report ────────────────────────────
+  function downloadCategoryClassReport(timeframe, classFilter, sectionFilter, categoryFilter, format = "print") {
+    const cfg = getCfg();
+    const cur = cfg.currency || "₦";
+    const { startDate, endDate, label } = getDateRange(timeframe || "all");
+    const feeCats = OJSchoolsDB.getFeeCategories ? OJSchoolsDB.getFeeCategories() : [];
+    const classesAll = OJSchoolsDB.getClasses ? OJSchoolsDB.getClasses() : [];
+    const sections = OJSchoolsDB.getSections ? OJSchoolsDB.getSections() : {};
+    const payments = OJSchoolsDB.getPayments({
+      ...(startDate ? { startDate, endDate } : {}),
+      ...(sectionFilter && sectionFilter !== "All" && sectionFilter !== "all" ? { section: sectionFilter } : {}),
+      ...(classFilter && classFilter !== "All" && classFilter !== "all" ? { class: classFilter } : {})
+    });
+
+    const cats = (categoryFilter && categoryFilter !== "All" && categoryFilter !== "all")
+      ? feeCats.filter(c => c.id === categoryFilter)
+      : feeCats;
+
+    const matrix = {};
+    classesAll.forEach(c => {
+      if (sectionFilter && sectionFilter !== "All" && sectionFilter !== "all" && c.section !== sectionFilter) return;
+      if (classFilter && classFilter !== "All" && classFilter !== "all" && c.name !== classFilter) return;
+      matrix[c.name] = {};
+      cats.forEach(cat => { matrix[c.name][cat.id] = 0; });
+    });
+
+    let matchedCount = 0;
+    let itemizedRows = "";
+    let itemizedTotal = 0;
+
+    payments.forEach(p => {
+      const stu = OJSchoolsDB.getStudentById(p.studentId);
+      const cls = p.studentClass || stu?.currentClass || "Unassigned";
+      const breakdown = OJSchoolsDB.getPaymentBreakdown ? OJSchoolsDB.getPaymentBreakdown(p) : [{ category: p.category, categoryName: p.categoryName, amount: p.amount }];
+      if (matrix[cls]) {
+        breakdown.forEach(b => {
+          const catId = b.category || p.category;
+          if (matrix[cls][catId] !== undefined) matrix[cls][catId] += Number(b.amount || 0);
+        });
+      }
+      const matchItem = (categoryFilter && categoryFilter !== "All" && categoryFilter !== "all")
+        ? breakdown.find(b => b.category === categoryFilter)
+        : null;
+      if (categoryFilter && categoryFilter !== "All" && categoryFilter !== "all" && !matchItem) return;
+
+      const amt = matchItem ? Number(matchItem.amount || 0) : Number(p.amount || 0);
+      matchedCount++;
+      itemizedTotal += amt;
+      itemizedRows += `<tr>
+        <td style="font-family:monospace;font-weight:700">${_esc(p.receiptNumber || p.receiptNo || "—")}</td>
+        <td>${p.date || ""}</td>
+        <td><b>${_esc(p.studentName || "")}</b></td>
+        <td>${_esc(cls)}</td>
+        <td>${_esc(matchItem?.categoryName || p.categoryName || "")}</td>
+        <td style="font-size:11px;color:#475569">${_esc(p.notes || p.description || "—")}</td>
+        <td style="text-align:right;font-weight:700;color:#059669">${cur}${fmt(amt)}</td>
+        <td>${_esc(p.method || p.paymentMethod || "")}</td>
+      </tr>`;
+    });
+
+    if (format === "csv") {
+      const headers = ["Class", ...cats.map(c => c.name), "Class Total"];
+      const rows = [headers];
+      Object.entries(matrix).forEach(([cls, colMap]) => {
+        const vals = cats.map(c => colMap[c.id] || 0);
+        const sum = vals.reduce((a, b) => a + b, 0);
+        if (sum > 0 || !classFilter || classFilter === "All" || classFilter === cls) rows.push([cls, ...vals, sum]);
+      });
+      const csv = rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(",")).join("\n");
+      downloadCSV(csv, `OJ_Category_Class_Report_${new Date().toISOString().split("T")[0]}.csv`);
+      return;
+    }
+
+    const colTotals = {};
+    cats.forEach(c => { colTotals[c.id] = 0; });
+    let grandTotal = 0;
+    const tableRows = Object.entries(matrix).map(([cls, colMap]) => {
+      let rowSum = 0;
+      const cells = cats.map(c => {
+        const v = colMap[c.id] || 0;
+        rowSum += v;
+        colTotals[c.id] += v;
+        return `<td style="text-align:right">${v > 0 ? cur + fmt(v) : "—"}</td>`;
+      }).join("");
+      grandTotal += rowSum;
+      return `<tr><td><b>${_esc(cls)}</b></td>${cells}<td style="text-align:right;font-weight:800;color:#0a192f">${cur}${fmt(rowSum)}</td></tr>`;
+    }).join("");
+
+    const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Category Bills per Class - ${_esc(cfg.schoolName)}</title>
+      <style>
+        *{box-sizing:border-box}
+        body{font-family:'Segoe UI',Arial,sans-serif;background:#f4f7fb;color:#0f172a;margin:0;padding:16px}
+        .page{max-width:1180px;margin:0 auto;background:#fff;padding:26px;border-radius:12px}
+        table{width:100%;border-collapse:collapse;font-size:11.5px;margin-bottom:22px}
+        th{background:#0a192f;color:#fff;padding:8px;text-align:left;white-space:nowrap}
+        td{padding:7px 8px;border-bottom:1px solid #e2e8f0}
+        .tot td{background:#059669;color:#fff;font-weight:800;text-align:right}
+        .tot td:first-child{text-align:left}
+        @media print{.no-print{display:none!important}body{padding:0;background:#fff}}
+      </style></head><body><div class="page">
+        <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:3px solid #0a192f;padding-bottom:12px;margin-bottom:16px">
+          <div><h1 style="font-size:20px;color:#0a192f">${_esc(cfg.schoolName)} — Category Bills per Class Matrix</h1><p style="font-size:12px;color:#64748b">Period: ${_esc(label)} &bull; Section: ${_esc(sections[sectionFilter]?.name || sectionFilter || "All")}</p></div>
+          <button class="no-print" onclick="window.print()" style="background:#059669;color:#fff;border:none;padding:9px 18px;border-radius:8px;font-weight:700;cursor:pointer">Print Report</button>
+        </div>
+        <table><thead><tr><th>Class</th>${cats.map(c => `<th style="text-align:right">${_esc(c.name)}</th>`).join("")}<th style="text-align:right">CLASS TOTAL</th></tr></thead>
+        <tbody>${tableRows}</tbody>
+        <tfoot><tr class="tot"><td>GRAND TOTAL</td>${cats.map(c => `<td>${cur}${fmt(colTotals[c.id] || 0)}</td>`).join("")}<td>${cur}${fmt(grandTotal)}</td></tr></tfoot></table>
+        <h3 style="font-size:14px;margin-bottom:8px;color:#0a192f">Detailed Transactions (${matchedCount})</h3>
+        <table><thead><tr><th>Receipt No</th><th>Date</th><th>Learner</th><th>Class</th><th>Category</th><th>Notes</th><th style="text-align:right">Amount</th><th>Method</th></tr></thead>
+        <tbody>${itemizedRows || '<tr><td colspan="8" style="text-align:center;color:#94a3b8;padding:16px">No matching records.</td></tr>'}</tbody></table>
+      </div></body></html>`;
+    printHtmlDocument(html, "Category_Bills_per_Class");
+  }
+
+  // ── 5. Selected Clearance Passes & Selected Fee Reminders ─────────────────
+  function printExamClearancePasses(students, options = {}) {
+    if (!students || !students.length) return alert("No eligible cleared learners selected for examination pass printing.");
+    const cfg = getCfg();
+    const term = options.term || cfg.currentTerm || "1st Term";
+    const session = options.session || cfg.currentSession || "2026/2027";
+    const issueDate = new Date().toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
+    const sorted = [...students].sort((a, b) => (a.currentClass || "").localeCompare(b.currentClass || "") || (a.lastName || "").localeCompare(b.lastName || ""));
+    const pages = [];
+    for (let i = 0; i < sorted.length; i += 4) pages.push(sorted.slice(i, i + 4));
+
+    const pagesHtml = pages.map((slice, pIdx) => `
+      <div class="sheet-page">
+        <div class="grid-4">${slice.map((s, idx) => `
+          <div class="pass-card">
+            <div class="p-hdr">
+              <div><div class="sch">${_esc(cfg.schoolName)}</div><div class="sub">${_esc(cfg.motto)}</div></div>
+              <div class="p-badge">EXAM CLEARANCE PASS<br><small>${_esc(session)} &bull; ${_esc(term)}</small></div>
+            </div>
+            <div class="p-body">
+              <div class="nm">${_esc((s.firstName || "").toUpperCase())} ${_esc((s.lastName || "").toUpperCase())}</div>
+              <div class="row"><span><b>REG NO:</b> ${_esc(s.regNo || "—")}</span><span><b>CLASS:</b> ${_esc(s.currentClass || "—")}</span></div>
+              <div class="row"><span><b>ISSUED:</b> ${issueDate}</span><span class="ok">100% CLEARED</span></div>
+            </div>
+            <div class="p-ftr"><span>Serial: OJ-CLR-${s.regNo ? s.regNo.slice(-4) : idx + 1}</span><span>Authorized Bursar Signature: __________</span></div>
+          </div>`).join("")}</div>
+        <div class="pg-foot">Page ${pIdx + 1} of ${pages.length} &bull; ${_esc(cfg.schoolName)}</div>
+      </div>`).join("");
+
+    const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Examination Clearance Passes</title>
+      <style>
+        @page{size:A4 portrait;margin:8mm}*{box-sizing:border-box;margin:0;padding:0}
+        body{font-family:'Segoe UI',Arial,sans-serif;background:#e2e8f0;color:#0f172a}
+        .sheet-page{width:194mm;min-height:281mm;margin:10px auto;background:#fff;padding:6mm;page-break-after:always;display:flex;flex-direction:column;justify-content:space-between}
+        .grid-4{display:grid;grid-template-columns:1fr 1fr;gap:5mm;flex:1}
+        .pass-card{border:2px solid #0a192f;border-radius:8px;padding:10px;display:flex;flex-direction:column;justify-content:space-between;background:linear-gradient(180deg,#f8fafc 0%,#fff 45%)}
+        .p-hdr{display:flex;justify-content:space-between;gap:8px;border-bottom:2px solid #059669;padding-bottom:6px}
+        .sch{font-size:12px;font-weight:900;color:#0a192f}.sub{font-size:8px;color:#64748b}
+        .p-badge{background:#059669;color:#fff;font-size:8px;font-weight:800;padding:4px 7px;border-radius:4px;text-align:right;white-space:nowrap}
+        .p-body{padding:10px 0;font-size:10.5px;display:flex;flex-direction:column;gap:6px}
+        .nm{font-size:13px;font-weight:900;color:#0a192f}
+        .row{display:flex;justify-content:space-between;gap:8px}
+        .ok{background:#dcfce7;color:#15803d;padding:2px 7px;border-radius:4px;font-weight:800;font-size:9px}
+        .p-ftr{border-top:1px dashed #cbd5e1;padding-top:6px;display:flex;justify-content:space-between;font-size:8.5px;color:#475569}
+        .pg-foot{text-align:center;font-size:9px;color:#94a3b8;margin-top:4px}
+        .bar{background:#0a192f;color:#fff;padding:10px 18px;display:flex;justify-content:space-between;align-items:center}
+        @media print{.bar{display:none!important}body{background:#fff}.sheet-page{margin:0}}
+      </style></head><body>
+      <div class="bar"><b>${students.length} Clearance Pass(es) Ready (4 per A4)</b><button onclick="window.print()" style="background:#059669;color:#fff;border:none;padding:7px 16px;border-radius:6px;font-weight:700;cursor:pointer">Print Passes</button></div>
+      ${pagesHtml}</body></html>`;
+    printHtmlDocument(html, `Exam_Clearance_Passes_${students.length}`);
+  }
+
+  function printFeeReminders(students, options = {}) {
+    if (!students || !students.length) return alert("No learners selected for school fees reminder printing.");
+    const cfg = getCfg();
+    const cur = cfg.currency || "₦";
+    const term = options.term || cfg.currentTerm || "1st Term";
+    const session = options.session || cfg.currentSession || "2026/2027";
+    const sorted = [...students].sort((a, b) => (a.currentClass || "").localeCompare(b.currentClass || "") || (a.lastName || "").localeCompare(b.lastName || ""));
+    const pages = [];
+    for (let i = 0; i < sorted.length; i += 4) pages.push(sorted.slice(i, i + 4));
+
+    const pagesHtml = pages.map((slice, pIdx) => `
+      <div class="sheet-page">
+        <div class="grid-4">${slice.map(s => {
+          const bal = OJSchoolsDB.getStudentBalance(s.id) || { termFee: Number(s.termFee || 0), totalPaid: 0, totalOutstanding: Number(s.termFee || 0) + Number(s.arrears || 0), arrearsRemaining: Number(s.arrears || 0) };
+          return `<div class="slip">
+            <div class="s-hdr"><div><div class="sch">${_esc(cfg.schoolName)}</div><div class="sub">${_esc(cfg.address)}</div></div><span class="badge">FEES REMINDER</span></div>
+            <div class="s-body">
+              <div style="font-weight:900;font-size:12px;color:#0a192f">${_esc((s.firstName || "").toUpperCase())} ${_esc((s.lastName || "").toUpperCase())}</div>
+              <div><b>Class:</b> ${_esc(s.currentClass)} &nbsp;|&nbsp; <b>Reg No:</b> ${_esc(s.regNo || "—")}</div>
+              <div class="tbl">
+                <div><span>Term Fee + Arrears:</span><b>${cur}${fmt((bal.termFee ?? 0) + (bal.arrearsRemaining ?? 0))}</b></div>
+                <div><span>Amount Paid:</span><b style="color:#059669">${cur}${fmt(bal.totalPaid ?? 0)}</b></div>
+                <div class="due"><span>OUTSTANDING BALANCE DUE:</span><b>${cur}${fmt(bal.totalOutstanding)}</b></div>
+              </div>
+              <div class="note">Please remit outstanding fees within 7 days to secure ${_esc(session)} (${_esc(term)}) examination clearance.</div>
+            </div>
+            <div class="s-ftr"><span>Account: ${cfg.schoolName}</span><span>Bursar: __________</span></div>
+          </div>`;
+        }).join("")}</div>
+        <div class="pg-foot">Page ${pIdx + 1} of ${pages.length} &bull; ${_esc(cfg.schoolName)}</div>
+      </div>`).join("");
+
+    const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>School Fees Reminder Notices</title>
+      <style>
+        @page{size:A4 portrait;margin:8mm}*{box-sizing:border-box;margin:0;padding:0}
+        body{font-family:'Segoe UI',Arial,sans-serif;background:#e2e8f0;color:#0f172a}
+        .sheet-page{width:194mm;min-height:281mm;margin:10px auto;background:#fff;padding:6mm;page-break-after:always;display:flex;flex-direction:column}
+        .grid-4{display:grid;grid-template-columns:1fr 1fr;gap:5mm;flex:1}
+        .slip{border:1.8px solid #dc2626;border-radius:8px;padding:10px;display:flex;flex-direction:column;justify-content:space-between}
+        .s-hdr{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid #dc2626;padding-bottom:6px}
+        .sch{font-size:11.5px;font-weight:900;color:#0a192f}.sub{font-size:7.5px;color:#64748b}
+        .badge{background:#dc2626;color:#fff;font-size:8px;font-weight:800;padding:3px 7px;border-radius:4px;white-space:nowrap}
+        .s-body{font-size:10px;display:flex;flex-direction:column;gap:6px;padding:8px 0}
+        .tbl{background:#fef2f2;border:1px solid #fecaca;border-radius:5px;padding:6px;display:flex;flex-direction:column;gap:3px}
+        .tbl div{display:flex;justify-content:space-between}
+        .tbl .due{border-top:1px solid #fca5a5;padding-top:3px;color:#b91c1c;font-size:11px}
+        .note{font-size:8.5px;color:#92400e;background:#fffbeb;padding:5px;border-radius:4px;border:1px solid #fde68a}
+        .s-ftr{border-top:1px dashed #cbd5e1;padding-top:5px;display:flex;justify-content:space-between;font-size:8px;color:#475569}
+        .pg-foot{text-align:center;font-size:9px;color:#94a3b8;margin-top:4px}
+        .bar{background:#0a192f;color:#fff;padding:10px 18px;display:flex;justify-content:space-between;align-items:center}
+        @media print{.bar{display:none!important}body{background:#fff}.sheet-page{margin:0}}
+      </style></head><body>
+      <div class="bar"><b>${students.length} Fee Reminder Notice(s) (4 per A4)</b><button onclick="window.print()" style="background:#dc2626;color:#fff;border:none;padding:7px 16px;border-radius:6px;font-weight:700;cursor:pointer">Print Notices</button></div>
+      ${pagesHtml}</body></html>`;
+    printHtmlDocument(html, `Fee_Reminders_${students.length}`);
+  }
+
+  // ── 6. Expense Statement, Class Records, Cleared List, Loan Statement ─────
+  function printExpensesStatement(timeframe, period, category, section) {
+    timeframe = timeframe || document.getElementById("exp-report-timeframe")?.value || document.getElementById("exp-timeframe-filter")?.value || "all";
+    period = period || document.getElementById("exp-report-period")?.value || document.getElementById("exp-period-filter")?.value || "All";
+    category = category || document.getElementById("exp-category-filter")?.value || "All";
+    section = section || document.getElementById("exp-report-section")?.value || document.getElementById("exp-section-filter")?.value || "All";
+    const { startDate, endDate, label } = getDateRange(timeframe);
+    const cfg = getCfg();
+    const cur = cfg.currency || "₦";
+    const categoryList = Array.isArray(category) ? category : (category && category !== "All" && category !== "All Categories" && category !== "all" ? [category] : []);
+    let expenses = OJSchoolsDB.getExpenses({
+      ...(startDate ? { startDate, endDate } : {}),
+      ...(period && period !== "All" && period !== "all" ? { period } : {}),
+      ...(section && section !== "All" && section !== "all" ? { section } : {})
+    });
+    if (categoryList.length > 0) expenses = expenses.filter(e => categoryList.includes(e.category));
+    if (!expenses.length) return alert("No expense records found for the selected criteria.");
+    const grandTotal = expenses.reduce((s, e) => s + Number(e.amount || 0), 0);
+    const rows = expenses.map((e, i) => `
+      <tr style="${i % 2 ? "background:#f8fafc" : ""}">
+        <td style="font-size:11px;color:#64748b">${e.date || ""}</td>
+        <td style="font-weight:600">${_esc(e.description || e.title || "")}</td>
+        <td><span style="background:#fee2e2;color:#b91c1c;padding:2px 7px;border-radius:10px;font-size:11px">${_esc(e.category || "")}</span></td>
+        <td style="font-size:11px">${_esc(e.accountName || e.section || "General")}</td>
+        <td style="font-size:11px">${_esc(e.period || "")}</td>
+        <td style="text-align:right;font-weight:700;color:#dc2626">${cur}${fmt(e.amount)}</td>
+        <td style="font-size:11px;color:#64748b">${_esc(e.recordedBy || "")}</td>
+      </tr>`).join("");
+
+    const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Expense Statement - ${_esc(label)}</title>
+      <style>
+        *{box-sizing:border-box;margin:0;padding:0}
+        body{font-family:'Segoe UI',Arial,sans-serif;background:#f4f7fb;color:#0f172a;padding:18px}
+        .page{max-width:1000px;margin:0 auto;background:#fff;padding:28px;border-radius:12px}
+        table{width:100%;border-collapse:collapse;font-size:12px;margin:16px 0}
+        th{background:#dc2626;color:#fff;padding:9px;text-align:left;font-size:11px}
+        td{padding:8px 9px;border-bottom:1px solid #e2e8f0}
+        .tot td{background:#0a192f;color:#fff;font-weight:800;font-size:13px;padding:10px 9px}
+        @media print{.no-print{display:none!important}body{padding:0;background:#fff}}
+      </style></head><body><div class="page">
+        <div style="border-bottom:3px solid #dc2626;padding-bottom:12px;display:flex;justify-content:space-between;align-items:center">
+          <div><h1 style="color:#dc2626;font-size:20px">${_esc(cfg.schoolName)} — Expense Statement</h1><p style="font-size:12px;color:#64748b">Period: ${_esc(label)}${categoryList.length ? " • Categories: " + _esc(categoryList.join(", ")) : ""}</p></div>
+          <button class="no-print" onclick="window.print()" style="background:#dc2626;color:#fff;border:none;padding:9px 18px;border-radius:8px;font-weight:700;cursor:pointer">Print Statement</button>
+        </div>
+        <table><thead><tr><th>Date</th><th>Description</th><th>Category</th><th>Account</th><th>Type</th><th style="text-align:right">Amount</th><th>Recorded By</th></tr></thead>
+        <tbody>${rows}</tbody>
+        <tfoot><tr class="tot"><td colspan="5">GRAND TOTAL (${expenses.length} RECORDS)</td><td style="text-align:right;color:#fca5a5">${cur}${fmt(grandTotal)}</td><td></td></tr></tfoot></table>
+      </div></body></html>`;
+    printHtmlDocument(html, `Expense_Statement_${label}`);
+  }
+
+  function printClassRecords(className) {
+    const cfg = getCfg();
+    const cur = cfg.currency || "₦";
+    const students = OJSchoolsDB.getStudents({ class: className });
+    if (!students.length) return alert(`No learners found in ${className}.`);
+    let totalExpected = 0, totalPaid = 0, totalOut = 0;
+    const rows = students.map((s, idx) => {
+      const bal = OJSchoolsDB.getStudentBalance(s.id);
+      const exp = (bal.termFee ?? 0) + (bal.arrearsRemaining ?? 0);
+      totalExpected += exp;
+      totalPaid += (bal.totalPaid ?? 0);
+      totalOut += (bal.totalOutstanding ?? 0);
+      return `<tr>
+        <td>${idx + 1}</td><td style="font-family:monospace">${_esc(s.regNo)}</td>
+        <td><b>${_esc(s.firstName)} ${_esc(s.lastName)}</b></td>
+        <td style="text-align:right">${cur}${fmt(exp)}</td>
+        <td style="text-align:right;color:#059669;font-weight:700">${cur}${fmt(bal.totalPaid ?? 0)}</td>
+        <td style="text-align:right;color:${bal.totalOutstanding > 0 ? "#dc2626" : "#059669"};font-weight:700">${cur}${fmt(bal.totalOutstanding)}</td>
+        <td>${bal.totalOutstanding <= 0 ? "Cleared" : "Pending"}</td>
+      </tr>`;
+    }).join("");
+    const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${_esc(className)} Class Financial Register</title>
+      <style>body{font-family:'Segoe UI',Arial,sans-serif;padding:20px}table{width:100%;border-collapse:collapse;font-size:12px}th{background:#0a192f;color:#fff;padding:8px;text-align:left}td{padding:7px 8px;border-bottom:1px solid #e2e8f0}@media print{.no-print{display:none!important}}</style>
+      </head><body>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px">
+        <div><h2>${_esc(cfg.schoolName)} — ${_esc(className)} Class Financial Register</h2><p style="font-size:12px;color:#64748b">${students.length} Learner(s) &bull; ${cfg.currentSession || "2026/2027"}</p></div>
+        <button class="no-print" onclick="window.print()" style="padding:8px 16px;background:#0a192f;color:#fff;border:none;border-radius:6px;cursor:pointer">Print</button>
+      </div>
+      <table><thead><tr><th>#</th><th>Reg No</th><th>Learner Name</th><th style="text-align:right">Expected</th><th style="text-align:right">Paid</th><th style="text-align:right">Balance</th><th>Status</th></tr></thead>
+      <tbody>${rows}</tbody>
+      <tfoot><tr style="background:#0a192f;color:#fff;font-weight:800"><td colspan="3">CLASS TOTALS</td><td style="text-align:right">${cur}${fmt(totalExpected)}</td><td style="text-align:right">${cur}${fmt(totalPaid)}</td><td style="text-align:right">${cur}${fmt(totalOut)}</td><td></td></tr></tfoot></table>
+      </body></html>`;
+    printHtmlDocument(html, `Class_Register_${className}`);
+  }
+
+  function printClearedStudentsList(classFilter = "All", sectionFilter = "All") {
+    const cfg = getCfg();
+    const cur = cfg.currency || "₦";
+    let students = OJSchoolsDB.getStudents() || [];
+    if (sectionFilter && sectionFilter !== "All" && sectionFilter !== "all") students = students.filter(s => s.section === sectionFilter);
+    if (classFilter && classFilter !== "All" && classFilter !== "all") students = students.filter(s => s.currentClass === classFilter);
+    const cleared = students.map(s => ({ s, bal: OJSchoolsDB.getStudentBalance(s.id) })).filter(x => x.bal && x.bal.totalOutstanding <= 0);
+    if (!cleared.length) return alert("No 100% cleared learners found for the selected filter.");
+    const rows = cleared.map((x, i) => `<tr><td>${i + 1}</td><td style="font-family:monospace">${_esc(x.s.regNo)}</td><td><b>${_esc(x.s.firstName)} ${_esc(x.s.lastName)}</b></td><td>${_esc(x.s.currentClass)}</td><td style="text-align:right;color:#059669;font-weight:700">${cur}${fmt(x.bal.totalPaid)}</td><td>100% Cleared</td></tr>`).join("");
+    const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Cleared Learners List</title><style>body{font-family:'Segoe UI',Arial,sans-serif;padding:20px}table{width:100%;border-collapse:collapse;font-size:12px}th{background:#059669;color:#fff;padding:8px;text-align:left}td{padding:7px 8px;border-bottom:1px solid #e2e8f0}@media print{.no-print{display:none!important}}</style></head><body>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px"><div><h2>${_esc(cfg.schoolName)} — 100% Cleared Learners (${cleared.length})</h2><p style="font-size:12px;color:#64748b">Class: ${_esc(classFilter)} &bull; ${cfg.currentSession} (${cfg.currentTerm})</p></div><button class="no-print" onclick="window.print()" style="padding:8px 16px;background:#059669;color:#fff;border:none;border-radius:6px;cursor:pointer">Print</button></div>
+      <table><thead><tr><th>#</th><th>Reg No</th><th>Learner</th><th>Class</th><th style="text-align:right">Total Paid</th><th>Status</th></tr></thead><tbody>${rows}</tbody></table></body></html>`;
+    printHtmlDocument(html, `Cleared_Learners_${classFilter}`);
+  }
+
+  function downloadClearedStudentsCSV(classFilter = "All", sectionFilter = "All") {
+    let students = OJSchoolsDB.getStudents() || [];
+    if (sectionFilter && sectionFilter !== "All" && sectionFilter !== "all") students = students.filter(s => s.section === sectionFilter);
+    if (classFilter && classFilter !== "All" && classFilter !== "all") students = students.filter(s => s.currentClass === classFilter);
+    const cleared = students.map(s => ({ s, bal: OJSchoolsDB.getStudentBalance(s.id) })).filter(x => x.bal && x.bal.totalOutstanding <= 0);
+    if (!cleared.length) return alert("No 100% cleared learners found for the selected criteria.");
+    const rows = [["Reg No", "First Name", "Last Name", "Class", "Gender", "Term Fee Expected", "Total Paid", "Outstanding Balance", "Status"],
+      ...cleared.map(x => [x.s.regNo || "", x.s.firstName, x.s.lastName, x.s.currentClass, x.s.gender || "", x.bal.termFee ?? 0, x.bal.totalPaid ?? 0, 0, "100% Cleared"])];
+    downloadCSV(rows.map(r => r.map(v => `"${String(v ?? "").replace(/"/g, '""')}"`).join(",")).join("\n"), `OJ_Schools_Cleared_${classFilter}_${new Date().toISOString().split("T")[0]}.csv`);
+  }
+
+  function printDebtorsList(classFilter = "All", sectionFilter = "All") {
+    printDebtorsReport(sectionFilter === "All" ? "all" : sectionFilter);
+  }
+
+  function downloadDebtorsCSV(classFilter = "All", sectionFilter = "All") {
+    exportDebtorsCSV(sectionFilter === "All" ? "all" : sectionFilter);
+  }
+
+  function printStaffLoanStatement(staffId) {
+    const staff = OJSchoolsDB.getStaffById(staffId);
+    if (!staff) return alert("Staff member not found.");
+    const cfg = getCfg();
+    const cur = cfg.currency || "₦";
+    const summary = OJSchoolsDB.getStaffLoanSummary(staffId);
+    const loans = OJSchoolsDB.getStaffLoans(staffId) || [];
+    const totalBorrowed = summary.totalDisbursed ?? summary.totalBorrowed ?? 0;
+    const totalRepaid = summary.totalRepaid ?? 0;
+    const outstanding = summary.loanBalance ?? staff.loanBalance ?? 0;
+    const rows = loans.map(l => `
+      <tr>
+        <td>${l.date || "—"}</td>
+        <td><b>${_esc(l.type === "repayment" ? "REPAYMENT" : "LOAN DISBURSED")}</b></td>
+        <td style="text-align:right;font-weight:700;color:${l.type === "repayment" ? "#059669" : "#b45309"}">${cur}${fmt(l.amount)}</td>
+        <td>${_esc(l.method || "Bank Transfer")}</td>
+        <td style="font-size:11px;color:#475569">${_esc(l.notes || "—")}</td>
+      </tr>`).join("");
+    const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Staff Loan Statement - ${_esc(staff.name)}</title>
+      <style>body{font-family:'Segoe UI',Arial,sans-serif;padding:20px;color:#0f172a}table{width:100%;border-collapse:collapse;font-size:12px;margin-top:14px}th{background:#0a192f;color:#fff;padding:8px;text-align:left}td{padding:8px;border-bottom:1px solid #e2e8f0}@media print{.no-print{display:none!important}}</style></head><body>
+      <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:3px solid #0a192f;padding-bottom:10px">
+        <div><h2>${_esc(cfg.schoolName)} — Staff Loan &amp; Salary Advance Statement</h2><p style="font-size:12px;color:#64748b">${_esc(staff.name)} &bull; ${_esc(staff.role || "")}</p></div>
+        <button class="no-print" onclick="window.print()" style="padding:8px 16px;background:#0a192f;color:#fff;border:none;border-radius:6px;cursor:pointer">Print</button>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:14px 0;background:#f8fafc;padding:12px;border-radius:8px;border:1px solid #e2e8f0">
+        <div><small style="color:#64748b">TOTAL BORROWED</small><div style="font-size:16px;font-weight:800">${cur}${fmt(totalBorrowed)}</div></div>
+        <div><small style="color:#64748b">TOTAL REPAID</small><div style="font-size:16px;font-weight:800;color:#059669">${cur}${fmt(totalRepaid)}</div></div>
+        <div><small style="color:#64748b">OUTSTANDING LOAN</small><div style="font-size:16px;font-weight:800;color:#dc2626">${cur}${fmt(outstanding)}</div></div>
+      </div>
+      <table><thead><tr><th>Date</th><th>Type</th><th style="text-align:right">Amount</th><th>Method</th><th>Notes</th></tr></thead>
+      <tbody>${rows || '<tr><td colspan="5" style="text-align:center;padding:16px;color:#94a3b8">No loan records found.</td></tr>'}</tbody></table></body></html>`;
+    printHtmlDocument(html, `Loan_Statement_${staff.name}`);
+  }
+
+  // ── 7. Next-Term Official School Fees Bills (4 per A4 sheet) ─────────────
+  function printFeeNotices(students, options = {}) {
+    if (!students || !students.length) return alert("No learners provided to generate school fees bills.");
+    const cfg = getCfg();
+    const cur = cfg.currency || "₦";
+    const termLabel = options.termLabel || `${cfg.nextTerm || "2nd Term"} ${cfg.currentSession || "2026/2027"}`;
+    const deadlineDate = options.deadlineDate || "Resumption Week";
+    const customBank = options.bank || {};
+    const bankName = customBank.bankName || cfg.bankName || "School Official Account";
+    const bankAcctName = customBank.accountName || cfg.accountName || cfg.schoolName;
+    const bankAcctNo = customBank.accountNumber || cfg.accountNumber || "Verify with Bursar";
+    const includeCleared = !!options.includeCleared;
+    const additionalFees = Array.isArray(options.additionalFees) ? options.additionalFees : [];
+
+    const filtered = includeCleared ? students : students.filter(s => (Number(s.termFee || 0) + Number(s.arrears || 0)) > 0);
+    if (!filtered.length) return alert("All selected learners have ₦0 payable balance with the current filter.");
+
+    const pages = [];
+    for (let i = 0; i < filtered.length; i += 4) pages.push(filtered.slice(i, i + 4));
+
+    const pagesHtml = pages.map((slice, pIdx) => `
+      <div class="sheet-page">
+        <div class="grid-4">${slice.map((s, idx) => {
+          const tuition = Number(s.customNextFee ?? s.termFee ?? 0);
+          const bal = OJSchoolsDB.getStudentBalance(s.id);
+          const arrears = Math.max(0, Number(s.customArrears ?? bal?.totalOutstanding ?? s.arrears ?? 0));
+          const extras = additionalFees.filter(f => !f.classes || f.classes.includes("All") || f.classes.includes(s.currentClass));
+          const extraSum = extras.reduce((a, f) => a + Number(f.amount || 0), 0);
+          const totalPayable = tuition + arrears + extraSum;
+          return `<div class="inv-card">
+            <div class="inv-hdr">
+              <div><div class="sch">${_esc(cfg.schoolName)}</div><div class="sub">${_esc(cfg.address)} &bull; Tel: ${_esc(cfg.phone)}</div></div>
+              <div class="inv-tag">FEES BILL<br><small>${_esc(termLabel)}</small></div>
+            </div>
+            <div class="inv-stu">
+              <div><b>${_esc((s.firstName || "").toUpperCase())} ${_esc((s.lastName || "").toUpperCase())}</b></div>
+              <div style="display:flex;justify-content:space-between;font-size:8px;color:#475569"><span>Reg: ${_esc(s.regNo || "—")}</span><span>Class: <b>${_esc(s.currentClass || "—")}</b></span></div>
+            </div>
+            <table class="ft">
+              <thead><tr><th>Fee Particular</th><th style="text-align:right">Amount (${cur})</th></tr></thead>
+              <tbody>
+                <tr><td>Next-Term Tuition Fee</td><td class="amt">${fmt(tuition)}</td></tr>
+                ${arrears > 0 ? `<tr class="arr"><td>Brought-Forward Arrears</td><td class="amt">${fmt(arrears)}</td></tr>` : ""}
+                ${extras.map(f => `<tr><td>${_esc(f.label)}</td><td class="amt">${fmt(f.amount)}</td></tr>`).join("")}
+              </tbody>
+              <tfoot><tr class="tot"><td>TOTAL PAYABLE</td><td class="amt">${cur}${fmt(totalPayable)}</td></tr></tfoot>
+            </table>
+            <div class="words"><b>In Words:</b> ${_esc(amountToWords(totalPayable))}</div>
+            <div class="bank">
+              <b>BANK TRANSFER:</b> ${_esc(bankName)} &bull; Acct: <b>${_esc(bankAcctNo)}</b><br>
+              <span>Name: ${_esc(bankAcctName)} &bull; Due: ${_esc(deadlineDate)}</span>
+            </div>
+            <div class="ftr"><span>Bill #${pIdx * 4 + idx + 1}</span><span>Signed: Management / Bursar</span></div>
+          </div>`;
+        }).join("")}</div>
+        <div class="pg-foot">Page ${pIdx + 1} of ${pages.length} &bull; ${_esc(cfg.schoolName)} Official Fees Invoice</div>
+      </div>`).join("");
+
+    const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Next-Term Fees Bills - ${_esc(termLabel)}</title>
+      <style>
+        @page{size:A4 portrait;margin:6mm}*{box-sizing:border-box;margin:0;padding:0}
+        body{font-family:'Segoe UI',Arial,sans-serif;background:#e2e8f0;color:#0f172a}
+        .sheet-page{width:198mm;height:284mm;margin:8px auto;background:#fff;padding:5mm;page-break-after:always;display:flex;flex-direction:column;justify-content:space-between}
+        .grid-4{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;gap:4mm;flex:1}
+        .inv-card{border:1.5px solid #0a192f;border-radius:6px;padding:7px;display:flex;flex-direction:column;justify-content:space-between;overflow:hidden}
+        .inv-hdr{display:flex;justify-content:space-between;border-bottom:2px solid #059669;padding-bottom:4px;gap:6px}
+        .sch{font-size:10.5px;font-weight:900;color:#0a192f}.sub{font-size:7px;color:#64748b}
+        .inv-tag{background:#0a192f;color:#fff;font-size:7.5px;font-weight:800;padding:3px 6px;border-radius:4px;text-align:right;white-space:nowrap}
+        .inv-stu{background:#f8fafc;border:1px solid #e2e8f0;padding:4px 6px;border-radius:4px;font-size:9px}
+        .ft{width:100%;border-collapse:collapse;font-size:8.5px;margin:4px 0}
+        .ft th{background:#1e293b;color:#fff;padding:3px 5px;text-align:left;font-size:7.5px}
+        .ft td{padding:2.5px 5px;border-bottom:1px solid #e2e8f0}
+        .ft .amt{text-align:right;font-family:monospace;font-weight:700}
+        .ft .arr td{background:#fff1f2;color:#b91c1c;font-weight:700}
+        .ft .tot td{background:#0a192f;color:#34d399;font-weight:900;font-size:9.5px;padding:4px 5px}
+        .words{font-size:7px;background:#f1f5f9;padding:3px 5px;border-left:2px solid #0a192f}
+        .bank{font-size:7.2px;background:#f0fdf4;border:1px solid #bbf7d0;padding:4px 5px;border-radius:4px;color:#166534;line-height:1.3}
+        .ftr{display:flex;justify-content:space-between;font-size:7px;color:#64748b;border-top:1px dashed #cbd5e1;padding-top:3px}
+        .pg-foot{text-align:center;font-size:8px;color:#94a3b8}
+        .bar{background:#0a192f;color:#fff;padding:10px 18px;display:flex;justify-content:space-between;align-items:center}
+        @media print{.bar{display:none!important}body{background:#fff}.sheet-page{margin:0}}
+      </style></head><body>
+      <div class="bar"><b>${filtered.length} Fee Bill(s) on ${pages.length} A4 Page(s) (4 per A4)</b><button onclick="window.print()" style="background:#059669;color:#fff;border:none;padding:7px 16px;border-radius:6px;font-weight:700;cursor:pointer">Print / Save PDF</button></div>
+      ${pagesHtml}</body></html>`;
+    printHtmlDocument(html, `Fee_Bills_${termLabel}`);
+  }
+
+  // ── 8. Tutorial & Stakeholders Division Reports ──────────────────────────
+  function printTutorialReceipt(paymentId) {
+    const p = OJSchoolsDB.getTutorialPaymentById(paymentId);
+    if (!p) return alert("Tutorial payment not found.");
+    const s = OJSchoolsDB.getTutorialStudentById(p.studentId);
+    const cfg = getCfg();
+    const cur = cfg.currency || "₦";
+    const monthsText = Array.isArray(p.monthsCovered) && p.monthsCovered.length ? p.monthsCovered.join(", ") : (p.monthLabel || p.month || "—");
+    const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Tutorial Receipt - ${_esc(p.receiptNo)}</title>
+      <style>body{font-family:'Segoe UI',Arial,sans-serif;background:#f1f5f9;padding:20px}.card{max-width:520px;margin:0 auto;background:#fff;padding:24px;border-radius:12px;border-top:6px solid #059669}.row{display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px dashed #e2e8f0;font-size:13px}@media print{.no-print{display:none!important}body{background:#fff}}</style></head><body>
+      <div class="card">
+        <div style="text-align:center;border-bottom:2px solid #0a192f;padding-bottom:10px;margin-bottom:14px">
+          <h2 style="color:#0a192f">${_esc(cfg.schoolName)} — Tutorial Division</h2>
+          <p style="font-size:12px;color:#059669;font-weight:700">OFFICIAL TUTORIAL RECEIPT &bull; ${_esc(p.receiptNo)}</p>
+        </div>
+        <div class="row"><span>Candidate:</span><b>${_esc(p.studentName)}</b></div>
+        <div class="row"><span>Reg No / Program:</span><b>${_esc(s?.regNo || "—")} (${_esc(p.tutorialClass || s?.tutorialClass || "")})</b></div>
+        <div class="row"><span>Category:</span><b>${_esc(p.categoryName || p.category)}</b></div>
+        <div class="row"><span>Month(s) Covered:</span><b>${_esc(monthsText)}</b></div>
+        <div class="row"><span>Date &amp; Method:</span><b>${p.date || "—"} (${_esc(p.paymentMethod || p.method || "Transfer")})</b></div>
+        <div style="background:#0a192f;color:#fff;padding:12px;border-radius:8px;margin-top:14px;display:flex;justify-content:space-between;font-size:16px;font-weight:900">
+          <span>AMOUNT PAID</span><span style="color:#34d399">${cur}${fmt(p.amount)}</span>
+        </div>
+        <div style="margin-top:14px;font-size:11px;color:#64748b;display:flex;justify-content:space-between"><span>Recorded by: ${_esc(p.recordedBy || "Admin")}</span><span>Stakeholders Tutorial Division</span></div>
+        <button class="no-print" onclick="window.print()" style="margin-top:16px;width:100%;padding:10px;background:#059669;color:#fff;border:none;border-radius:8px;font-weight:700;cursor:pointer">Print Receipt</button>
+      </div></body></html>`;
+    printHtmlDocument(html, `Tutorial_Receipt_${p.receiptNo}`);
+  }
+
+  function printTutorialStudentStatement(studentId) {
+    const bal = OJSchoolsDB.getTutorialStudentBalance(studentId);
+    if (!bal) return alert("Tutorial candidate not found.");
+    const cfg = getCfg();
+    const cur = cfg.currency || "₦";
+    const s = bal.student;
+    const payments = OJSchoolsDB.getTutorialPayments({ studentId: s.id }) || [];
+    const paidCount = (bal.monthsPaid || []).length;
+    const expectedCount = (bal.monthsExpected || []).length;
+    const dueAmt = bal.totalMonthlyDue ?? 0;
+    const rows = payments.map(p => `<tr><td>${p.date}</td><td style="font-family:monospace">${_esc(p.receiptNo)}</td><td>${_esc(p.categoryName)}</td><td>${_esc(p.monthLabel || (p.monthsCovered || []).join(", ") || "—")}</td><td style="text-align:right;font-weight:700;color:#059669">${cur}${fmt(p.amount)}</td></tr>`).join("");
+    const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Tutorial Statement</title><style>body{font-family:'Segoe UI',Arial,sans-serif;padding:20px}table{width:100%;border-collapse:collapse;font-size:12px;margin-top:14px}th{background:#0a192f;color:#fff;padding:8px;text-align:left}td{padding:8px;border-bottom:1px solid #e2e8f0}@media print{.no-print{display:none!important}}</style></head><body>
+      <div style="display:flex;justify-content:space-between;align-items:center"><div><h2>${_esc(cfg.schoolName)} — Tutorial Candidate Statement</h2><p style="font-size:12px;color:#64748b">${_esc(s.firstName)} ${_esc(s.lastName)} (${_esc(s.regNo)}) &bull; ${_esc(s.tutorialClass)}</p></div><button class="no-print" onclick="window.print()" style="padding:8px 16px;background:#0a192f;color:#fff;border:none;border-radius:6px;cursor:pointer">Print</button></div>
+      <div style="margin:12px 0;font-size:13px"><b>Total Paid:</b> ${cur}${fmt(bal.totalPaid)} &nbsp;|&nbsp; <b>Months Cleared:</b> ${paidCount}/${expectedCount} &nbsp;|&nbsp; <b>Balance Due:</b> <span style="color:#dc2626">${cur}${fmt(dueAmt)}</span></div>
+      <table><thead><tr><th>Date</th><th>Receipt No</th><th>Category</th><th>Months</th><th style="text-align:right">Amount</th></tr></thead><tbody>${rows || '<tr><td colspan="5" style="text-align:center;padding:16px;color:#94a3b8">No payments yet.</td></tr>'}</tbody></table></body></html>`;
+    printHtmlDocument(html, `Tutorial_Statement_${s.regNo}`);
+  }
+
+  function printTutorialMonthlyNotice(classFilter = "All") {
+    const cfg = getCfg();
+    const cur = cfg.currency || "₦";
+    const students = OJSchoolsDB.getTutorialStudents({ ...(classFilter && classFilter !== "All" ? { class: classFilter } : {}), status: "Active" });
+    const debtors = students.map(s => OJSchoolsDB.getTutorialStudentBalance(s.id)).filter(b => b && b.totalMonthlyDue > 0);
+    if (!debtors.length) return alert("All active tutorial candidates are up to date on monthly tuition!");
+    const rows = debtors.map(b => `<tr><td><b>${_esc(b.student.firstName)} ${_esc(b.student.lastName)}</b></td><td>${_esc(b.student.tutorialClass)}</td><td>${_esc((b.monthsUnpaid || []).map(m => m.shortLabel).join(", "))}</td><td style="text-align:right;color:#dc2626;font-weight:700">${cur}${fmt(b.totalMonthlyDue)}</td></tr>`).join("");
+    const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Tutorial Defaulters Notice</title><style>body{font-family:'Segoe UI',Arial,sans-serif;padding:20px}table{width:100%;border-collapse:collapse;font-size:12px;margin-top:12px}th{background:#dc2626;color:#fff;padding:8px;text-align:left}td{padding:8px;border-bottom:1px solid #e2e8f0}@media print{.no-print{display:none!important}}</style></head><body>
+      <div style="display:flex;justify-content:space-between;align-items:center"><h2>${_esc(cfg.schoolName)} — Tutorial Monthly Tuition Defaulters</h2><button class="no-print" onclick="window.print()" style="padding:8px 16px;background:#dc2626;color:#fff;border:none;border-radius:6px;cursor:pointer">Print</button></div>
+      <table><thead><tr><th>Candidate</th><th>Program</th><th>Unpaid Months</th><th style="text-align:right">Outstanding</th></tr></thead><tbody>${rows}</tbody></table></body></html>`;
+    printHtmlDocument(html, `Tutorial_Defaulters_${classFilter}`);
+  }
+
+  function printStakeholdersRevenueReport(timeframe) {
+    const cfg = getCfg();
+    const cur = cfg.currency || "₦";
+    const summary = OJSchoolsDB.getTutorialSummary();
+    const regSum = OJSchoolsDB.getFinancialSummary();
+    const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Stakeholders Revenue Report</title><style>body{font-family:'Segoe UI',Arial,sans-serif;padding:24px;color:#0f172a}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:16px 0}.card{border:1px solid #e2e8f0;padding:14px;border-radius:8px;background:#f8fafc}@media print{.no-print{display:none!important}}</style></head><body>
+      <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:3px solid #0a192f;padding-bottom:10px"><div><h2>${_esc(cfg.schoolName)} — Stakeholders Revenue Sharing &amp; Division Report</h2><p style="font-size:12px;color:#64748b">Generated ${new Date().toLocaleString("en-GB")}</p></div><button class="no-print" onclick="window.print()" style="padding:8px 16px;background:#0a192f;color:#fff;border:none;border-radius:6px;cursor:pointer">Print</button></div>
+      <div class="grid">
+        <div class="card"><small>TOTAL TUTORIAL REVENUE</small><div style="font-size:18px;font-weight:900;color:#059669">${cur}${fmt(summary.totalStakeholdersRevenue)}</div></div>
+        <div class="card"><small>JSS 3 BECE STREAM</small><div style="font-size:18px;font-weight:900">${cur}${fmt(summary.jss3Revenue)}</div></div>
+        <div class="card"><small>SS 3 WAEC STREAM</small><div style="font-size:18px;font-weight:900">${cur}${fmt(summary.ss3Revenue)}</div></div>
+      </div>
+      <p style="font-size:13px"><b>Main School Tuition Revenue:</b> ${cur}${fmt(regSum.totalIncome || 0)} &nbsp;|&nbsp; <b>Combined Consolidated School Revenue:</b> <span style="color:#059669;font-weight:800">${cur}${fmt((regSum.totalIncome || 0) + (summary.totalStakeholdersRevenue || 0))}</span></p>
+      </body></html>`;
+    printHtmlDocument(html, "Stakeholders_Revenue_Report");
+  }
+
+  return {
+    getDateRange,
     printReceipt,
+    printStudentStatement,
     printClearancePass,
     print5PerA4ClearancePasses,
+    printExamClearancePasses,
     printReminderNotice,
     printBatchReminderNotices,
+    printFeeReminders,
     printDebtorsReport,
+    printDebtorsList,
     exportDebtorsCSV,
+    downloadDebtorsCSV,
     exportLearnersCSV,
     exportPaymentsCSV,
+    downloadPaymentsCSV,
     exportExpensesCSV,
+    downloadExpensesCSV,
     printPLStatement,
-    printSalaryReport
+    printLedgerStatement,
+    printOverviewStatement,
+    downloadCategoryClassReport,
+    printExpensesStatement,
+    printClassRecords,
+    printClearedStudentsList,
+    downloadClearedStudentsCSV,
+    printSalaryReport,
+    printStaffLoanStatement,
+    printFeeNotices,
+    printTutorialReceipt,
+    printTutorialStudentStatement,
+    printTutorialMonthlyNotice,
+    printStakeholdersRevenueReport,
+    triggerDownload
   };
 })();
 

@@ -190,6 +190,62 @@ if (typeof window !== "undefined") {
   window.getClassDefaultTuition = getClassDefaultTuition;
 }
 
+// ─── Day Care / Creche 2026/2027 Monthly Billing Cycles ─────────────────────
+const DAYCARE_BILLING_CYCLES = [
+  { id: "Month 1", label: "Month 1 (14 Sep – 13 Oct 2026)", shortLabel: "Month 1 (14 Sep – 13 Oct)", term: "1st Term", startDate: "2026-09-14", endDate: "2026-10-13" },
+  { id: "Month 2", label: "Month 2 (14 Oct – 13 Nov 2026)", shortLabel: "Month 2 (14 Oct – 13 Nov)", term: "1st Term", startDate: "2026-10-14", endDate: "2026-11-13" },
+  { id: "Month 3", label: "Month 3 (14 Nov – 13 Dec 2026)", shortLabel: "Month 3 (14 Nov – 13 Dec)", term: "1st Term", startDate: "2026-11-14", endDate: "2026-12-13" },
+  { id: "Month 4", label: "Month 4 (14 Dec – 13 Jan 2027)", shortLabel: "Month 4 (14 Dec – 13 Jan)", term: "1st Term", startDate: "2026-12-14", endDate: "2027-01-13" },
+  { id: "Month 5", label: "Month 5 (14 Jan – 13 Feb 2027)", shortLabel: "Month 5 (14 Jan – 13 Feb)", term: "2nd Term", startDate: "2027-01-14", endDate: "2027-02-13" },
+  { id: "Month 6", label: "Month 6 (14 Feb – 13 Mar 2027)", shortLabel: "Month 6 (14 Feb – 13 Mar)", term: "2nd Term", startDate: "2027-02-14", endDate: "2027-03-13" },
+  { id: "Month 7", label: "Month 7 (14 Mar – 13 Apr 2027)", shortLabel: "Month 7 (14 Mar – 13 Apr)", term: "2nd Term", startDate: "2027-03-14", endDate: "2027-04-13" },
+  { id: "Month 8", label: "Month 8 (14 Apr – 13 May 2027)", shortLabel: "Month 8 (14 Apr – 13 May)", term: "3rd Term", startDate: "2027-04-14", endDate: "2027-05-13" },
+  { id: "Month 9", label: "Month 9 (14 May – 13 Jun 2027)", shortLabel: "Month 9 (14 May – 13 Jun)", term: "3rd Term", startDate: "2027-05-14", endDate: "2027-06-13" },
+  { id: "Month 10", label: "Month 10 (14 Jun – 13 Jul 2027)", shortLabel: "Month 10 (14 Jun – 13 Jul)", term: "3rd Term", startDate: "2027-06-14", endDate: "2027-07-13" },
+  { id: "Month 11", label: "Month 11 (14 Jul – 13 Aug 2027)", shortLabel: "Month 11 (14 Jul – 13 Aug)", term: "Summer / Holiday", startDate: "2027-07-14", endDate: "2027-08-13" },
+  { id: "Month 12", label: "Month 12 (14 Aug – 13 Sep 2027)", shortLabel: "Month 12 (14 Aug – 13 Sep)", term: "Summer / Holiday", startDate: "2027-08-14", endDate: "2027-09-13" }
+];
+
+// ─── Tutorial & Stakeholders Configuration (JSS 3 BECE & SS 3 WAEC) ──────────
+const TUTORIAL_CLASSES = [
+  { id: "JSS 3", name: "JSS 3 (BECE Exam)", exam: "BECE", defaultMonthlyFee: 10000, description: "Junior Secondary BECE Intensive Preparation" },
+  { id: "SS 3", name: "SS 3 (WAEC Exam)", exam: "WAEC", defaultMonthlyFee: 15000, description: "Senior Secondary WAEC, NECO & UTME Intensive Preparation" }
+];
+
+const TUTORIAL_MONTHS = [
+  { id: "october", label: "October 2026", shortLabel: "Oct 2026", order: 1, year: 2026, monthIndex: 9 },
+  { id: "november", label: "November 2026", shortLabel: "Nov 2026", order: 2, year: 2026, monthIndex: 10 },
+  { id: "december", label: "December 2026", shortLabel: "Dec 2026", order: 3, year: 2026, monthIndex: 11 },
+  { id: "january", label: "January 2027", shortLabel: "Jan 2027", order: 4, year: 2027, monthIndex: 0 },
+  { id: "february", label: "February 2027", shortLabel: "Feb 2027", order: 5, year: 2027, monthIndex: 1 },
+  { id: "march", label: "March 2027", shortLabel: "Mar 2027", order: 6, year: 2027, monthIndex: 2 },
+  { id: "april", label: "April 2027", shortLabel: "Apr 2027", order: 7, year: 2027, monthIndex: 3 },
+  { id: "may", label: "May 2027", shortLabel: "May 2027", order: 8, year: 2027, monthIndex: 4 },
+  { id: "june", label: "June 2027", shortLabel: "Jun 2027", order: 9, year: 2027, monthIndex: 5 },
+  { id: "july", label: "July 2027", shortLabel: "Jul 2027", order: 10, year: 2027, monthIndex: 6 }
+];
+
+const TUTORIAL_FEE_CATEGORIES = [
+  { id: "monthly_tuition", name: "Monthly Tutorial Fee", isMonthly: true, description: "Monthly tuition starting from October" },
+  { id: "bece_exam_fee", name: "BECE Examination Fee", forClass: "JSS 3", defaultAmount: 25000 },
+  { id: "bece_lesson_fee", name: "BECE Special Extension Lesson", forClass: "JSS 3", defaultAmount: 10000 },
+  { id: "waec_exam_fee", name: "WAEC Examination Fee", forClass: "SS 3", defaultAmount: 65000 },
+  { id: "neco_exam_fee", name: "NECO Examination Fee", forClass: "SS 3", defaultAmount: 60000 },
+  { id: "mock_exams_fee", name: "Mock Examination Fee", defaultAmount: 10000 },
+  { id: "waec_logistics", name: "WAEC/NECO Practical & Logistics Fee", forClass: "SS 3", defaultAmount: 20000 },
+  { id: "waec_id_card", name: "WAEC / Exam ID Card Fee", defaultAmount: 4000 },
+  { id: "camping_fee", name: "Intensive Weekend / Camping Fee", defaultAmount: 15000 },
+  { id: "tutorial_materials", name: "Tutorial Books & Study Materials", defaultAmount: 5000 },
+  { id: "optional_special", name: "Other Special / Optional Fee", isCustom: true }
+];
+
+if (typeof window !== "undefined") {
+  window.DAYCARE_BILLING_CYCLES = DAYCARE_BILLING_CYCLES;
+  window.TUTORIAL_CLASSES = TUTORIAL_CLASSES;
+  window.TUTORIAL_MONTHS = TUTORIAL_MONTHS;
+  window.TUTORIAL_FEE_CATEGORIES = TUTORIAL_FEE_CATEGORIES;
+}
+
 // ─── Default Configuration & Clean State ─────────────────────────────────────
 const DEFAULT_DATA = {
   config: {
@@ -211,10 +267,12 @@ const DEFAULT_DATA = {
   staff:         [],
   salaries:      [],
   staffLoans:    [],
-  stocks:        [],
-  stockSales:    [],
-  stockRestocks: [],
-  _pendingDeletes: [],
+  stocks:           [],
+  stockSales:       [],
+  stockRestocks:    [],
+  tutorialStudents: [],
+  tutorialPayments: [],
+  _pendingDeletes:  [],
   _tombstones:   {},
   auditLogs: [{
     id:          "LOG-INIT",
@@ -367,10 +425,12 @@ class OJSchoolsDB {
       if (!data.staff)         data.staff         = [];
       if (!data.salaries)      data.salaries      = [];
       if (!data.staffLoans)    data.staffLoans    = [];
-      if (!data.stocks)        data.stocks        = [];
-      if (!data.stockSales)    data.stockSales    = [];
-      if (!data.stockRestocks) data.stockRestocks = [];
-      if (!data.auditLogs)     data.auditLogs     = [];
+      if (!data.stocks)           data.stocks           = [];
+      if (!data.stockSales)       data.stockSales       = [];
+      if (!data.stockRestocks)    data.stockRestocks    = [];
+      if (!data.tutorialStudents) data.tutorialStudents = [];
+      if (!data.tutorialPayments) data.tutorialPayments = [];
+      if (!data.auditLogs)        data.auditLogs        = [];
       if (!data.config)        data.config        = DEFAULT_DATA.config;
       data.feeCategories = FEE_CATEGORIES;
       data.classes       = ALL_CLASSES;
@@ -396,6 +456,104 @@ class OJSchoolsDB {
         typeof window.OJSchoolsFirebase.syncWithCloud === "function") {
       window.OJSchoolsFirebase.syncWithCloud();
     }
+  }
+
+  static clearAllData() {
+    localStorage.setItem(this.KEY, JSON.stringify(DEFAULT_DATA));
+    this._cache = null;
+    if (window.OJSchoolsApp && window.OJSchoolsApp.refreshCurrentTab) {
+      window.OJSchoolsApp.refreshCurrentTab();
+    }
+  }
+
+  static invalidateCache() {
+    this._cache = null;
+  }
+
+  // ── Category & Breakdown Helpers ──
+  static getClasses() { return ALL_CLASSES; }
+  static getSections() { return SCHOOL_SECTIONS; }
+  static getFeeCategories(className = "") {
+    const all = this.get().feeCategories || FEE_CATEGORIES;
+    if (!className) return all;
+    const isSS3 = className.includes("SSS 3") || className.includes("SS 3");
+    const isJSS3 = className.includes("JSS 3");
+    return all.filter(c => {
+      if (!c.forClass) return true;
+      if (c.forClass === "SSS 3" || c.forClass === "SS 3") return isSS3;
+      if (c.forClass === "JSS 3") return isJSS3;
+      return false;
+    });
+  }
+
+  static isTuitionCategory(category, categoryName = "") {
+    if (!category && !categoryName) return false;
+    if (["tuition", "school_fees", "daycare_fee", "tutorial_fee"].includes(category)) return true;
+    if (category === "multi" || category === "multi_item") return false;
+    return /school fee|tuition|day care|creche|term fee/i.test(categoryName || category);
+  }
+
+  static getPaymentBreakdown(payment) {
+    if (!payment) return { arrearsRecovered: 0, termFeePaid: 0, otherFeesPaid: 0, totalAmount: 0 };
+    const totalAmount = Number(payment.amount) || 0;
+    if (Array.isArray(payment.items) && payment.items.length > 0) {
+      let tuitionSum = 0, otherSum = 0;
+      payment.items.forEach(it => {
+        const itAmt = Number(it.amount) || 0;
+        if (it.id === "arrears" || it.category === "arrears") tuitionSum += itAmt;
+        else if (this.isTuitionCategory(it.id || it.category, it.name || it.categoryName)) tuitionSum += itAmt;
+        else otherSum += itAmt;
+      });
+      const arrearsRecovered = Number(payment.arrearsDeducted) || 0;
+      const termFeePaid = Number(payment.termFeePaid) !== undefined && payment.termFeePaid !== undefined
+        ? Number(payment.termFeePaid) || 0
+        : Math.max(0, Math.round((tuitionSum - arrearsRecovered) * 100) / 100);
+      const otherFeesPaid = Number(payment.otherFeesPaid) !== undefined && payment.otherFeesPaid !== undefined
+        ? Number(payment.otherFeesPaid) || 0
+        : Math.round(otherSum * 100) / 100;
+      return {
+        arrearsRecovered: Math.round(arrearsRecovered * 100) / 100,
+        termFeePaid: Math.round(termFeePaid * 100) / 100,
+        otherFeesPaid: Math.round(otherFeesPaid * 100) / 100,
+        totalAmount
+      };
+    }
+    return {
+      arrearsRecovered: Number(payment.arrearsDeducted) || 0,
+      termFeePaid: Number(payment.termFeePaid) || 0,
+      otherFeesPaid: Number(payment.otherFeesPaid) || 0,
+      totalAmount
+    };
+  }
+
+  static matchPaymentCategory(itemOrPayment, cat) {
+    if (!itemOrPayment || !cat) return false;
+    const catId = typeof cat === "string" ? cat : (cat.id || "");
+    const catName = typeof cat === "string" ? "" : (cat.name || "");
+    const cId = String(itemOrPayment.category || itemOrPayment.id || "").trim().toLowerCase();
+    const cName = String(itemOrPayment.categoryName || itemOrPayment.name || "").trim().toLowerCase();
+    const targetId = catId.trim().toLowerCase();
+    const targetName = catName.trim().toLowerCase();
+    if (cId === targetId) return true;
+    if (targetName && cName && (cName.includes(targetName) || (targetName.includes(cName) && cName.length > 5))) return true;
+    if (targetId === "tuition" && (cId === "school_fees" || /tuition|school fee/i.test(cName))) return true;
+    return false;
+  }
+
+  static getStudentCatPaidTotal(paymentsList, cat) {
+    let total = 0;
+    if (!Array.isArray(paymentsList)) return 0;
+    paymentsList.forEach(p => {
+      if (!p) return;
+      if (Array.isArray(p.items) && p.items.length > 0) {
+        p.items.forEach(it => {
+          if (this.matchPaymentCategory(it, cat)) total += Number(it.amount) || 0;
+        });
+      } else if (this.matchPaymentCategory(p, cat)) {
+        total += Number(p.amount) || 0;
+      }
+    });
+    return Math.round(total * 100) / 100;
   }
 
   // ── Config ──
@@ -472,6 +630,39 @@ class OJSchoolsDB {
       }
     }, 0);
     return savedStudent;
+  }
+
+  static updateStudent(id, fields) {
+    const db = this.get();
+    const idx = (db.students || []).findIndex(s => s.id === id);
+    if (idx === -1) return null;
+    const prev = db.students[idx];
+    const merged = { ...prev, ...fields, updatedAt: new Date().toISOString(), _pendingUpload: true };
+    if (fields.currentClass) {
+      merged.section = (getSectionByClass(fields.currentClass) || {}).id || prev.section || "primary";
+    }
+    if (fields.hasOwnProperty("arrears") || fields.hasOwnProperty("openingArrears")) {
+      merged.arrears = Number(fields.openingArrears !== undefined ? fields.openingArrears : fields.arrears) || 0;
+    }
+    if (fields.hasOwnProperty("termFee")) {
+      merged.termFee = Number(fields.termFee) || 0;
+    }
+    db.students[idx] = merged;
+    this.recalculateAllStudentBalances(db);
+    const log = this._buildLog("UPDATE_STUDENT", `Updated learner record: ${merged.firstName} ${merged.lastName} (${merged.regNo})`);
+    log.entity = "students";
+    log.entityId = merged.id;
+    if (!db.auditLogs) db.auditLogs = [];
+    db.auditLogs.unshift(log);
+    this.save(db, false);
+    setTimeout(() => {
+      const fb = (typeof window !== "undefined") ? (window.OJSchoolsFirebase || window.RichVineFirebase) : null;
+      if (fb) {
+        if (typeof fb.saveStudent === "function") fb.saveStudent(db.students[idx]);
+        if (typeof fb.saveLog === "function") fb.saveLog(log);
+      }
+    }, 0);
+    return db.students[idx];
   }
 
   static deleteStudent(studentId) {
@@ -654,6 +845,64 @@ class OJSchoolsDB {
     return paymentData;
   }
 
+  static updatePayment(id, fields) {
+    const db = this.get();
+    const idx = (db.payments || []).findIndex(p => p.id === id);
+    if (idx === -1) return null;
+    const prev = db.payments[idx];
+    const allowed = ["amount", "category", "categoryName", "method", "paymentMethod", "date", "reference", "notes", "term", "description", "items"];
+    allowed.forEach(k => {
+      if (Object.prototype.hasOwnProperty.call(fields, k)) prev[k] = fields[k];
+    });
+    if (fields.paymentMethod && !fields.method) prev.method = fields.paymentMethod;
+    if (fields.method && !fields.paymentMethod) prev.paymentMethod = fields.method;
+    prev.amount = Math.round((Number(prev.amount) || 0) * 100) / 100;
+
+    let arrearsDeducted = 0, termFeePaid = 0, otherFeesPaid = 0;
+    if (Array.isArray(prev.items) && prev.items.length > 0) {
+      prev.items.forEach(item => {
+        const amt = Number(item.amount) || 0;
+        if (item.id === "arrears" || item.category === "arrears") arrearsDeducted += amt;
+        else if (this.isTuitionCategory(item.id || item.category, item.name || item.categoryName)) termFeePaid += amt;
+        else otherFeesPaid += amt;
+      });
+    } else if (this.isTuitionCategory(prev.category, prev.categoryName)) {
+      const stu = (db.students || []).find(s => s.id === prev.studentId);
+      const otherPaidArrears = (db.payments || []).filter(p => p.id !== prev.id && p.studentId === prev.studentId).reduce((s, p) => s + (Number(p.arrearsDeducted) || 0), 0);
+      const remArr = Math.max(0, (Number(stu?.arrears) || 0) - otherPaidArrears);
+      arrearsDeducted = Math.min(prev.amount, remArr);
+      termFeePaid = Math.max(0, prev.amount - arrearsDeducted);
+    } else {
+      otherFeesPaid = prev.amount;
+    }
+
+    prev.arrearsDeducted = Math.round(arrearsDeducted * 100) / 100;
+    prev.termFeePaid     = Math.round(termFeePaid * 100) / 100;
+    prev.otherFeesPaid   = Math.round(otherFeesPaid * 100) / 100;
+    prev.updatedAt       = new Date().toISOString();
+    prev._pendingUpload  = true;
+    db.payments[idx] = prev;
+
+    this.recalculateAllStudentBalances(db);
+    const updatedStudent = (db.students || []).find(s => s.id === prev.studentId);
+    const log = this._buildLog("PAYMENT_UPDATED", `Updated receipt #${prev.receiptNumber || prev.receiptNo} for ${prev.studentName}: ₦${prev.amount.toLocaleString()}`);
+    log.entity = "payments";
+    log.entityId = prev.id;
+    if (!db.auditLogs) db.auditLogs = [];
+    db.auditLogs.unshift(log);
+    this.save(db, false);
+
+    setTimeout(() => {
+      const fb = (typeof window !== "undefined") ? (window.OJSchoolsFirebase || window.RichVineFirebase) : null;
+      if (fb) {
+        if (typeof fb.savePayment === "function") fb.savePayment(prev);
+        if (updatedStudent && typeof fb.saveStudent === "function") fb.saveStudent(updatedStudent);
+        if (typeof fb.saveLog === "function") fb.saveLog(log);
+      }
+    }, 0);
+    return prev;
+  }
+
   static deletePayment(paymentId) {
     const data = this.get();
     const idx = (data.payments || []).findIndex(p => p.id === paymentId);
@@ -740,6 +989,51 @@ class OJSchoolsDB {
       }
     }, 0);
     return savedExp;
+  }
+
+  static addExpenses(expensesList) {
+    if (!Array.isArray(expensesList) || !expensesList.length) return [];
+    const saved = [];
+    expensesList.forEach(exp => {
+      saved.push(this.saveExpense({ ...exp }));
+    });
+    return saved;
+  }
+
+  static updateExpense(id, fields) {
+    const db = this.get();
+    const idx = (db.expenses || []).findIndex(e => e.id === id);
+    if (idx === -1) return null;
+    const prev = db.expenses[idx];
+    const allowed = ["title", "description", "category", "amount", "period", "section", "account", "date", "term", "method", "paymentMethod", "notes"];
+    allowed.forEach(k => {
+      if (Object.prototype.hasOwnProperty.call(fields, k)) prev[k] = fields[k];
+    });
+    if (fields.description && !fields.title) prev.title = fields.description;
+    if (fields.title && !fields.description) prev.description = fields.title;
+    if (fields.section && !fields.account) prev.account = fields.section;
+    if (fields.account && !fields.section) prev.section = fields.account;
+    if (fields.paymentMethod && !fields.method) prev.method = fields.paymentMethod;
+    if (fields.method && !fields.paymentMethod) prev.paymentMethod = fields.method;
+    prev.amount = Math.round((Number(prev.amount) || 0) * 100) / 100;
+    prev.updatedAt = new Date().toISOString();
+    prev._pendingUpload = true;
+    db.expenses[idx] = prev;
+
+    const log = this._buildLog("EXPENSE_UPDATED", `Updated expense ${prev.title || prev.description}: ₦${prev.amount.toLocaleString()}`);
+    log.entity = "expenses";
+    log.entityId = prev.id;
+    if (!db.auditLogs) db.auditLogs = [];
+    db.auditLogs.unshift(log);
+    this.save(db, false);
+    setTimeout(() => {
+      const fb = (typeof window !== "undefined") ? (window.OJSchoolsFirebase || window.RichVineFirebase) : null;
+      if (fb) {
+        if (typeof fb.saveExpense === "function") fb.saveExpense(prev);
+        if (typeof fb.saveLog === "function") fb.saveLog(log);
+      }
+    }, 0);
+    return prev;
   }
 
   static deleteExpense(expenseId) {
@@ -877,7 +1171,15 @@ class OJSchoolsDB {
       totalStockSalesRevenue += Number(filteredStockSales[i].totalAmount) || 0;
     }
 
-    const totalOperatingIncome = totalRevenue + totalStockSalesRevenue;
+    const allPays = (payments || []);
+    const allExps = (expenses || []);
+    const allTutPays = this.getTutorialPayments ? this.getTutorialPayments() : [];
+    const tutorialRevenue = filterSection === "all" || filterSection === "tutorial"
+      ? allTutPays.reduce((s, p) => s + (Number(p.amount) || 0), 0)
+      : 0;
+
+    // Total operating income = School fee receipts + Stock sales + Stakeholders Tutorial receipts
+    const totalOperatingIncome = totalRevenue + totalStockSalesRevenue + tutorialRevenue;
     const netSurplus = totalOperatingIncome - totalExpenses;
     const surplusMarginPct = totalOperatingIncome > 0 ? (netSurplus / totalOperatingIncome) * 100 : 0;
 
@@ -922,6 +1224,7 @@ class OJSchoolsDB {
       totalStudents: filteredStudents.length,
       totalRevenue,
       totalStockSalesRevenue,
+      tutorialRevenue,
       totalOperatingIncome,
       totalExpenses,
       netProfit: netSurplus,
@@ -1288,6 +1591,24 @@ class OJSchoolsDB {
     return loans.sort((a, b) => new Date(b.date || b.createdAt) - new Date(a.date || a.createdAt));
   }
 
+  static getStaffLoanSummary(staffId = null) {
+    const loans = this.getStaffLoans(staffId);
+    const db = this.get();
+    const staffList = db.staff || [];
+    if (staffId) {
+      const stf = staffList.find(s => s.id === staffId);
+      const disbursed = Math.round(loans.filter(l => l.type === "disbursement").reduce((s, l) => s + (Number(l.amount) || 0), 0) * 100) / 100;
+      const repaid = Math.round(loans.filter(l => l.type === "repayment").reduce((s, l) => s + (Number(l.amount) || 0), 0) * 100) / 100;
+      const balance = stf ? (Number(stf.loanBalance) || 0) : Math.max(0, disbursed - repaid);
+      return { totalDisbursed: disbursed, totalRepaid: repaid, loanBalance: balance, transactionsCount: loans.length };
+    }
+    const totalDisbursed = Math.round(loans.filter(l => l.type === "disbursement").reduce((s, l) => s + (Number(l.amount) || 0), 0) * 100) / 100;
+    const totalRepaid = Math.round(loans.filter(l => l.type === "repayment").reduce((s, l) => s + (Number(l.amount) || 0), 0) * 100) / 100;
+    const totalOutstanding = Math.round(staffList.reduce((s, stf) => s + (Number(stf.loanBalance) || 0), 0) * 100) / 100;
+    const activeBorrowers = staffList.filter(stf => (Number(stf.loanBalance) || 0) > 0).length;
+    return { totalDisbursed, totalRepaid, totalOutstanding, activeBorrowers, transactionsCount: loans.length };
+  }
+
   static disburseStaffLoan({ staffId, amount, date, notes, disbursedBy }) {
     const db = this.get();
     if (!db.staffLoans) db.staffLoans = [];
@@ -1466,11 +1787,13 @@ class OJSchoolsDB {
     }
     if (filter.status && filter.status !== "All") {
       if (filter.status === "out") {
-        stocks = stocks.filter(s => Number(s.quantity) <= 0);
+        stocks = stocks.filter(s => Number(s.quantityLeft ?? s.quantity ?? 0) <= 0);
       } else if (filter.status === "low") {
-        stocks = stocks.filter(s => Number(s.quantity) > 0 && Number(s.quantity) <= Number(s.reorderLevel || 5));
-      } else if (filter.status === "healthy") {
-        stocks = stocks.filter(s => Number(s.quantity) > Number(s.reorderLevel || 5));
+        stocks = stocks.filter(s => Number(s.quantityLeft ?? s.quantity ?? 0) > 0 && Number(s.quantityLeft ?? s.quantity ?? 0) <= Number(s.lowStockThreshold || s.reorderLevel || 5));
+      } else if (filter.status === "healthy" || filter.status === "active") {
+        stocks = stocks.filter(s => (s.status || "active") === "active");
+      } else if (filter.status === "inactive") {
+        stocks = stocks.filter(s => s.status === "inactive");
       }
     }
     if (filter.search) {
@@ -1481,7 +1804,7 @@ class OJSchoolsDB {
         (s.category && s.category.toLowerCase().includes(q))
       );
     }
-    return stocks.sort((a, b) => (a.name || "").localeCompare(b.name || ""));
+    return stocks.sort((a, b) => (Number(b.timestamp) || 0) - (Number(a.timestamp) || 0));
   }
 
   static getStockById(id) {
@@ -1489,48 +1812,80 @@ class OJSchoolsDB {
     return (db.stocks || []).find(s => s.id === id) || null;
   }
 
-  static recalculateStockQuantities(db) {
-    if (!db || !Array.isArray(db.stocks)) return;
+  static recalculateStockQuantities(db = null) {
+    if (!db) db = this.get();
+    if (!db || !Array.isArray(db.stocks)) return db;
     const sales = Array.isArray(db.stockSales) ? db.stockSales : [];
     const restocks = Array.isArray(db.stockRestocks) ? db.stockRestocks : [];
 
     db.stocks.forEach(item => {
-      const initial = Number(item.initialQuantity || item.initialQty) || 0;
+      const openingQty = Number(item.openingQty ?? item.initialQuantity ?? item.initialQty ?? item.quantity ?? 0) || 0;
       const totalRestocked = restocks.filter(r => r.stockId === item.id).reduce((sum, r) => sum + (Number(r.quantity) || 0), 0);
       const totalSold = sales.filter(s => s.stockId === item.id).reduce((sum, s) => sum + (Number(s.quantity) || 0), 0);
-      item.quantity = Math.max(0, initial + totalRestocked - totalSold);
+      item.openingQty = openingQty;
+      item.sellingPrice = Number(item.sellingPrice ?? item.unitPrice ?? 0) || 0;
+      item.unitPrice = item.sellingPrice;
+      item.costPrice = Number(item.costPrice ?? 0) || 0;
+      item.status = item.status || "active";
+      item.totalReceived = openingQty + totalRestocked;
+      item.quantityRestocked = totalRestocked;
+      item.quantitySold = totalSold;
+      item.quantityLeft = Math.max(0, item.totalReceived - totalSold);
+      item.quantity = item.quantityLeft;
+      item.lowStockThreshold = Math.ceil(item.totalReceived * 0.2);
+      if (item.quantityLeft === 0) item.stockStatus = "out_of_stock";
+      else if (item.quantityLeft <= item.lowStockThreshold) item.stockStatus = "low_stock";
+      else item.stockStatus = "in_stock";
     });
+    return db;
   }
 
   static addStockItem(fields) {
     const db = this.get();
     if (!db.stocks) db.stocks = [];
     const now = Date.now();
-    const qty = Math.max(0, parseInt(fields.quantity, 10) || 0);
+    const openingQty = Math.max(0, parseInt(fields.openingQty ?? fields.quantity, 10) || 0);
+    const sellingPrice = Math.round((Number(fields.sellingPrice ?? fields.unitPrice) || 0) * 100) / 100;
+    const costPrice = Math.round((Number(fields.costPrice) || 0) * 100) / 100;
     const item = {
       id: `STK-${now}-${Math.floor(Math.random() * 9999)}`,
       sku: (fields.sku || `SKU-${Math.floor(Math.random() * 90000 + 10000)}`).trim().toUpperCase(),
       name: (fields.name || "").trim(),
-      category: fields.category || "General",
-      unit: fields.unit || "pcs",
-      initialQuantity: qty,
-      quantity: qty,
-      unitPrice: Math.round((Number(fields.unitPrice) || 0) * 100) / 100,
-      costPrice: Math.round((Number(fields.costPrice) || 0) * 100) / 100,
-      reorderLevel: parseInt(fields.reorderLevel, 10) || 5,
+      category: fields.category || "Others",
+      unit: fields.unit || "piece",
+      openingQty,
+      initialQuantity: openingQty,
+      totalReceived: openingQty,
+      quantityRestocked: 0,
+      quantitySold: 0,
+      quantityLeft: openingQty,
+      quantity: openingQty,
+      sellingPrice,
+      unitPrice: sellingPrice,
+      costPrice,
+      lowStockThreshold: Math.ceil(openingQty * 0.2),
+      reorderLevel: parseInt(fields.reorderLevel, 10) || Math.ceil(openingQty * 0.2) || 5,
+      status: fields.status || "active",
       supplier: (fields.supplier || "").trim(),
       description: (fields.description || "").trim(),
+      timestamp: now,
       createdAt: new Date().toISOString()
     };
-    db.stocks.push(item);
+    db.stocks.unshift(item);
+    this.recalculateStockQuantities(db);
 
-    const log = this._buildLog("STOCK_ITEM_ADDED", `Added stock item: ${item.name} (${qty} ${item.unit} @ ₦${item.unitPrice})`);
+    const log = this._buildLog("STOCK_ITEM_ADDED", `Added stock item: ${item.name} (${openingQty} ${item.unit} @ ₦${sellingPrice.toLocaleString()})`);
     if (!db.auditLogs) db.auditLogs = [];
     db.auditLogs.unshift(log);
-    this.save(db);
+    this.save(db, false);
 
-    const fb = (typeof window !== "undefined") ? (window.OJSchoolsFirebase || window.RichVineFirebase) : null;
-    if (fb && typeof fb.saveStockItem === "function") fb.saveStockItem(item);
+    setTimeout(() => {
+      const fb = (typeof window !== "undefined") ? (window.OJSchoolsFirebase || window.RichVineFirebase) : null;
+      if (fb) {
+        if (typeof fb.saveStockItem === "function") fb.saveStockItem(item);
+        if (typeof fb.saveLog === "function") fb.saveLog(log);
+      }
+    }, 0);
     return item;
   }
 
@@ -1538,28 +1893,45 @@ class OJSchoolsDB {
     const db = this.get();
     const idx = (db.stocks || []).findIndex(s => s.id === id);
     if (idx === -1) return null;
+    const prev = db.stocks[idx];
+    const sellingPrice = fields.sellingPrice !== undefined || fields.unitPrice !== undefined
+      ? Math.round((Number(fields.sellingPrice ?? fields.unitPrice) || 0) * 100) / 100
+      : (prev.sellingPrice ?? prev.unitPrice ?? 0);
+    const openingQty = fields.openingQty !== undefined
+      ? Math.max(0, parseInt(fields.openingQty, 10) || 0)
+      : (prev.openingQty ?? prev.initialQuantity ?? 0);
 
     db.stocks[idx] = {
-      ...db.stocks[idx],
-      name: (fields.name || db.stocks[idx].name).trim(),
-      sku: fields.sku ? fields.sku.trim().toUpperCase() : db.stocks[idx].sku,
-      category: fields.category || db.stocks[idx].category,
-      unit: fields.unit || db.stocks[idx].unit,
-      unitPrice: fields.unitPrice !== undefined ? Math.round(Number(fields.unitPrice) * 100) / 100 : db.stocks[idx].unitPrice,
-      costPrice: fields.costPrice !== undefined ? Math.round(Number(fields.costPrice) * 100) / 100 : db.stocks[idx].costPrice,
-      reorderLevel: fields.reorderLevel !== undefined ? parseInt(fields.reorderLevel, 10) : db.stocks[idx].reorderLevel,
-      supplier: fields.supplier !== undefined ? fields.supplier.trim() : db.stocks[idx].supplier,
-      description: fields.description !== undefined ? fields.description.trim() : db.stocks[idx].description,
+      ...prev,
+      name: (fields.name || prev.name).trim(),
+      sku: fields.sku ? fields.sku.trim().toUpperCase() : prev.sku,
+      category: fields.category || prev.category,
+      unit: fields.unit || prev.unit,
+      sellingPrice,
+      unitPrice: sellingPrice,
+      costPrice: fields.costPrice !== undefined ? Math.round((Number(fields.costPrice) || 0) * 100) / 100 : (prev.costPrice || 0),
+      openingQty,
+      initialQuantity: openingQty,
+      status: fields.status || prev.status || "active",
+      reorderLevel: fields.reorderLevel !== undefined ? parseInt(fields.reorderLevel, 10) : (prev.reorderLevel || 5),
+      supplier: fields.supplier !== undefined ? fields.supplier.trim() : (prev.supplier || ""),
+      description: fields.description !== undefined ? fields.description.trim() : (prev.description || ""),
       updatedAt: new Date().toISOString()
     };
+    this.recalculateStockQuantities(db);
 
     const log = this._buildLog("STOCK_ITEM_UPDATED", `Updated stock item: ${db.stocks[idx].name}`);
     if (!db.auditLogs) db.auditLogs = [];
     db.auditLogs.unshift(log);
-    this.save(db);
+    this.save(db, false);
 
-    const fb = (typeof window !== "undefined") ? (window.OJSchoolsFirebase || window.RichVineFirebase) : null;
-    if (fb && typeof fb.saveStockItem === "function") fb.saveStockItem(db.stocks[idx]);
+    setTimeout(() => {
+      const fb = (typeof window !== "undefined") ? (window.OJSchoolsFirebase || window.RichVineFirebase) : null;
+      if (fb) {
+        if (typeof fb.saveStockItem === "function") fb.saveStockItem(db.stocks[idx]);
+        if (typeof fb.saveLog === "function") fb.saveLog(log);
+      }
+    }, 0);
     return db.stocks[idx];
   }
 
@@ -1580,81 +1952,98 @@ class OJSchoolsDB {
     const log = this._buildLog("STOCK_DELETED", `Deleted stock item: ${item.name}`);
     if (!db.auditLogs) db.auditLogs = [];
     db.auditLogs.unshift(log);
-    this.save(db);
+    this.save(db, false);
 
-    const fb = (typeof window !== "undefined") ? (window.OJSchoolsFirebase || window.RichVineFirebase) : null;
-    if (fb && typeof fb.deleteStockItem === "function") fb.deleteStockItem(id);
+    setTimeout(() => {
+      const fb = (typeof window !== "undefined") ? (window.OJSchoolsFirebase || window.RichVineFirebase) : null;
+      if (fb && typeof fb.deleteStockItem === "function") fb.deleteStockItem(id);
+    }, 0);
     return true;
   }
 
   static recordStockSale(fields) {
     const db = this.get();
     if (!db.stockSales) db.stockSales = [];
+    this.recalculateStockQuantities(db);
     const item = this.getStockById(fields.stockId);
     if (!item) return { success: false, error: "Stock item not found" };
 
-    const qtySold = parseInt(fields.quantity, 10) || 0;
-    if (qtySold <= 0) return { success: false, error: "Quantity must be greater than 0" };
-    if (item.quantity < qtySold) return { success: false, error: `Insufficient stock (Available: ${item.quantity})` };
+    const qtySold = Math.max(1, parseInt(fields.quantity, 10) || 1);
+    const available = Number(item.quantityLeft ?? item.quantity ?? 0);
+    if (available < qtySold) return { success: false, error: `Insufficient stock (Available: ${available})` };
 
-    const unitPrice = fields.unitPrice !== undefined ? Number(fields.unitPrice) : item.unitPrice;
-    const totalAmount = Math.round(qtySold * unitPrice * 100) / 100;
+    const sellingPrice = fields.sellingPrice !== undefined ? Number(fields.sellingPrice) : (fields.unitPrice !== undefined ? Number(fields.unitPrice) : (item.sellingPrice ?? item.unitPrice ?? 0));
+    const costPrice = Number(fields.costPrice !== undefined ? fields.costPrice : item.costPrice) || 0;
+    const totalRevenue = Math.round(qtySold * sellingPrice * 100) / 100;
+    const totalCost = Math.round(qtySold * costPrice * 100) / 100;
     const now = Date.now();
 
-    // 1. Deduct quantity
-    item.quantity = Math.max(0, item.quantity - qtySold);
-
-    // 2. Create Stock Sale Record
     const sale = {
-      id: `SALE-${now}-${Math.floor(Math.random() * 9999)}`,
+      id: `STKSALE-${now}-${Math.floor(Math.random() * 9999)}`,
       stockId: item.id,
       stockName: item.name,
       category: item.category,
+      unit: item.unit || "piece",
       quantity: qtySold,
-      unitPrice,
-      totalAmount,
-      buyerName: (fields.buyerName || "Walk-in Buyer").trim(),
+      sellingPrice,
+      unitPrice: sellingPrice,
+      costPrice,
+      totalCost,
+      totalRevenue,
+      totalAmount: totalRevenue,
+      profit: Math.round((totalRevenue - totalCost) * 100) / 100,
+      buyerName: (fields.studentName || fields.buyerName || "Walk-in Customer").trim(),
+      studentName: (fields.studentName || fields.buyerName || "Walk-in Customer").trim(),
+      studentId: fields.studentId || "",
+      studentClass: fields.studentClass || "",
       buyerType: fields.buyerType || "Student",
       paymentMethod: fields.paymentMethod || "Cash",
+      notes: fields.notes || "",
+      isPaymentLinked: Boolean(fields.isPaymentLinked),
+      paymentId: fields.paymentId || "",
       soldBy: fields.soldBy || "Bursar",
       date: fields.date || new Date().toISOString().split("T")[0],
+      timestamp: now,
       createdAt: new Date().toISOString()
     };
     db.stockSales.unshift(sale);
+    this.recalculateStockQuantities(db);
 
-    const log = this._buildLog("STOCK_SALE", `Sold ${qtySold}x ${item.name} to ${sale.buyerName} (₦${totalAmount.toLocaleString()})`);
+    const log = this._buildLog("STOCK_SALE", `Sold ${qtySold}x ${item.name} to ${sale.buyerName} (₦${totalRevenue.toLocaleString()})`);
     if (!db.auditLogs) db.auditLogs = [];
     db.auditLogs.unshift(log);
-    this.save(db);
+    this.save(db, false);
 
-    const fb = (typeof window !== "undefined") ? (window.OJSchoolsFirebase || window.RichVineFirebase) : null;
-    if (fb) {
-      if (typeof fb.saveStockItem === "function") fb.saveStockItem(item);
-      if (typeof fb.saveStockSale === "function") fb.saveStockSale(sale);
-    }
-    return { success: true, sale, remaining: item.quantity };
+    setTimeout(() => {
+      const fb = (typeof window !== "undefined") ? (window.OJSchoolsFirebase || window.RichVineFirebase) : null;
+      if (fb) {
+        if (typeof fb.saveStockItem === "function") fb.saveStockItem(item);
+        if (typeof fb.saveStockSale === "function") fb.saveStockSale(sale);
+        if (typeof fb.saveLog === "function") fb.saveLog(log);
+      }
+    }, 0);
+    return { success: true, sale, totalRevenue, remaining: item.quantityLeft };
   }
 
-  static restockItem(fields) {
+  static restockItem(stockIdOrFields, maybeFields = null) {
     const db = this.get();
     if (!db.stockRestocks) db.stockRestocks = [];
+    const fields = (typeof stockIdOrFields === "object" && stockIdOrFields !== null)
+      ? stockIdOrFields
+      : { ...(maybeFields || {}), stockId: stockIdOrFields };
     const item = this.getStockById(fields.stockId);
     if (!item) return { success: false, error: "Stock item not found" };
 
-    const qtyRestocked = parseInt(fields.quantity, 10) || 0;
+    const qtyRestocked = Math.max(1, parseInt(fields.quantity, 10) || 0);
     if (qtyRestocked <= 0) return { success: false, error: "Quantity must be greater than 0" };
 
     const costPrice = fields.costPrice !== undefined ? Number(fields.costPrice) : (item.costPrice || 0);
     const totalCost = Math.round(qtyRestocked * costPrice * 100) / 100;
     const now = Date.now();
-
-    // 1. Add quantity
-    item.quantity = (Number(item.quantity) || 0) + qtyRestocked;
     if (costPrice > 0) item.costPrice = costPrice;
 
-    // 2. Create Restock Record
     const restock = {
-      id: `RESTOCK-${now}-${Math.floor(Math.random() * 9999)}`,
+      id: `STKRESTOCK-${now}-${Math.floor(Math.random() * 9999)}`,
       stockId: item.id,
       stockName: item.name,
       quantity: qtyRestocked,
@@ -1664,21 +2053,26 @@ class OJSchoolsDB {
       invoiceNo: (fields.invoiceNo || "").trim(),
       receivedBy: fields.receivedBy || "Bursar",
       date: fields.date || new Date().toISOString().split("T")[0],
+      timestamp: now,
       createdAt: new Date().toISOString()
     };
     db.stockRestocks.unshift(restock);
+    this.recalculateStockQuantities(db);
 
     const log = this._buildLog("STOCK_RESTOCK", `Restocked ${qtyRestocked}x ${item.name} (₦${totalCost.toLocaleString()})`);
     if (!db.auditLogs) db.auditLogs = [];
     db.auditLogs.unshift(log);
-    this.save(db);
+    this.save(db, false);
 
-    const fb = (typeof window !== "undefined") ? (window.OJSchoolsFirebase || window.RichVineFirebase) : null;
-    if (fb) {
-      if (typeof fb.saveStockItem === "function") fb.saveStockItem(item);
-      if (typeof fb.saveStockRestock === "function") fb.saveStockRestock(restock);
-    }
-    return { success: true, restock, totalQuantity: item.quantity };
+    setTimeout(() => {
+      const fb = (typeof window !== "undefined") ? (window.OJSchoolsFirebase || window.RichVineFirebase) : null;
+      if (fb) {
+        if (typeof fb.saveStockItem === "function") fb.saveStockItem(item);
+        if (typeof fb.saveStockRestock === "function") fb.saveStockRestock(restock);
+        if (typeof fb.saveLog === "function") fb.saveLog(log);
+      }
+    }, 0);
+    return { success: true, restock, totalCost, totalQuantity: item.quantityLeft };
   }
 
   static getStockSales(filter = {}) {
@@ -1700,29 +2094,388 @@ class OJSchoolsDB {
   }
 
   static getStockAlerts() {
-    const stocks = this.getStocks();
-    const outOfStock = stocks.filter(s => Number(s.quantity) <= 0);
-    const lowStock = stocks.filter(s => Number(s.quantity) > 0 && Number(s.quantity) <= Number(s.reorderLevel || 5));
-    return {
-      outOfStock,
-      lowStock,
-      totalAlerts: outOfStock.length + lowStock.length
-    };
+    const db = this.get();
+    this.recalculateStockQuantities(db);
+    const stocks = db.stocks || [];
+    const active = stocks.filter(s => (s.status || "active") === "active");
+    const outOfStock = active.filter(s => Number(s.quantityLeft ?? s.quantity ?? 0) <= 0);
+    const lowStock = active.filter(s => {
+      const q = Number(s.quantityLeft ?? s.quantity ?? 0);
+      const thr = Number(s.lowStockThreshold || s.reorderLevel || 5);
+      return q > 0 && q <= thr;
+    });
+    return { outOfStock, lowStock, totalAlerts: outOfStock.length + lowStock.length };
   }
 
-  static getStockSummary() {
-    const stocks = this.getStocks();
-    const totalItems = stocks.length;
-    const totalQuantity = stocks.reduce((sum, s) => sum + (Number(s.quantity) || 0), 0);
-    const totalInventoryValue = stocks.reduce((sum, s) => sum + ((Number(s.quantity) || 0) * (Number(s.unitPrice) || 0)), 0);
+  static getStockSummary(filter = {}) {
+    const db = this.get();
+    this.recalculateStockQuantities(db);
+    const sales = this.getStockSales(filter);
+    const restocks = this.getStockRestocks(filter);
+    const stocks = (db.stocks || []).filter(s => (s.status || "active") === "active");
+    const totalSaleRevenue = Math.round(sales.reduce((s, sl) => s + (Number(sl.totalRevenue ?? sl.totalAmount) || 0), 0) * 100) / 100;
+    const totalSaleCost = Math.round(sales.reduce((s, sl) => s + (Number(sl.totalCost) || 0), 0) * 100) / 100;
+    const totalRestockCost = Math.round(restocks.reduce((s, r) => s + (Number(r.totalCost) || 0), 0) * 100) / 100;
+    const totalStockValuation = Math.round(stocks.reduce((s, it) => s + ((Number(it.quantityLeft ?? it.quantity) || 0) * (Number(it.costPrice) || 0)), 0) * 100) / 100;
+    const totalQuantity = stocks.reduce((sum, s) => sum + (Number(s.quantityLeft ?? s.quantity) || 0), 0);
     const alerts = this.getStockAlerts();
 
     return {
-      totalItems,
+      totalItems: stocks.length,
       totalQuantity,
-      totalInventoryValue,
+      totalSaleRevenue,
+      totalSaleCost,
+      totalRestockCost,
+      totalStockValuation,
+      totalInventoryValue: totalStockValuation,
+      grossProfit: Math.round((totalSaleRevenue - totalSaleCost) * 100) / 100,
+      totalItemsSold: sales.reduce((s, sl) => s + (Number(sl.quantity) || 0), 0),
       outOfStockCount: alerts.outOfStock.length,
       lowStockCount: alerts.lowStock.length
+    };
+  }
+
+  // ── TUTORIAL & STAKEHOLDERS DIVISION ENGINE ──────────────────────────────
+  static getTutorialClasses() { return TUTORIAL_CLASSES; }
+  static getTutorialMonths() { return TUTORIAL_MONTHS; }
+  static getTutorialFeeCategories() { return TUTORIAL_FEE_CATEGORIES; }
+
+  static getTutorialStudents(filter = {}) {
+    const db = this.get();
+    let list = Array.isArray(db.tutorialStudents) ? [...db.tutorialStudents] : [];
+    if (filter.class && filter.class !== "All") list = list.filter(s => s.tutorialClass === filter.class);
+    if (filter.status && filter.status !== "All") list = list.filter(s => s.status === filter.status);
+    if (filter.search && String(filter.search).trim() !== "") {
+      const q = String(filter.search).toLowerCase().trim();
+      list = list.filter(s =>
+        (s.firstName && s.firstName.toLowerCase().includes(q)) ||
+        (s.lastName && s.lastName.toLowerCase().includes(q)) ||
+        (s.regNo && s.regNo.toLowerCase().includes(q)) ||
+        (s.phone && s.phone.includes(q)) ||
+        (s.parentPhone && s.parentPhone.includes(q))
+      );
+    }
+    return list;
+  }
+
+  static getTutorialStudentById(id) {
+    if (!id) return null;
+    const list = this.get().tutorialStudents || [];
+    return list.find(s => s.id === id || s.regNo === id) || null;
+  }
+
+  static addTutorialStudent(data) {
+    const db = this.get();
+    if (!Array.isArray(db.tutorialStudents)) db.tutorialStudents = [];
+    const num = db.tutorialStudents.length + 1;
+    const pad = String(num).padStart(3, "0");
+    const id = "OJS-TUT-" + Date.now().toString(36).toUpperCase() + "-" + pad;
+    const regNo = data.regNo || ("TUT/2026/" + pad);
+    const tutClass = data.tutorialClass === "SS 3" ? "SS 3" : "JSS 3";
+    const defaultFee = tutClass === "SS 3" ? 15000 : 10000;
+
+    const student = {
+      id,
+      regNo,
+      firstName: String(data.firstName || "").trim(),
+      lastName: String(data.lastName || "").trim(),
+      gender: data.gender || "Male",
+      tutorialClass: tutClass,
+      className: tutClass === "SS 3" ? "SS 3 (WAEC Exam)" : "JSS 3 (BECE Exam)",
+      monthlyFee: Number(data.monthlyFee) > 0 ? Number(data.monthlyFee) : defaultFee,
+      startMonth: data.startMonth || "october",
+      phone: String(data.phone || "").trim(),
+      parentName: String(data.parentName || "").trim(),
+      parentPhone: String(data.parentPhone || "").trim(),
+      parentEmail: String(data.parentEmail || "").trim(),
+      schoolAttended: String(data.schoolAttended || "").trim(),
+      status: data.status || "Active",
+      enrolledDate: data.enrolledDate || new Date().toISOString().slice(0, 10),
+      notes: String(data.notes || "").trim(),
+      createdAt: Date.now(),
+      _pendingUpload: true
+    };
+    db.tutorialStudents.unshift(student);
+    const log = this._buildLog("ENROL_TUTORIAL_STUDENT", `Enrolled tutorial learner ${student.firstName} ${student.lastName} (${student.className}) — ₦${student.monthlyFee.toLocaleString()}/mo`);
+    log.entity = "tutorialStudents";
+    log.entityId = student.id;
+    if (!Array.isArray(db.auditLogs)) db.auditLogs = [];
+    db.auditLogs.unshift(log);
+    this.save(db, false);
+    setTimeout(() => {
+      const fb = (typeof window !== "undefined") ? (window.OJSchoolsFirebase || window.RichVineFirebase) : null;
+      if (fb) {
+        if (typeof fb.saveTutorialStudent === "function") fb.saveTutorialStudent(student);
+        if (typeof fb.saveLog === "function") fb.saveLog(log);
+      }
+    }, 0);
+    return student;
+  }
+
+  static updateTutorialStudent(id, updates) {
+    const db = this.get();
+    if (!Array.isArray(db.tutorialStudents)) return null;
+    const idx = db.tutorialStudents.findIndex(s => s.id === id);
+    if (idx === -1) return null;
+    const current = db.tutorialStudents[idx];
+    const updated = {
+      ...current,
+      ...updates,
+      id: current.id,
+      monthlyFee: Number(updates.monthlyFee) > 0 ? Number(updates.monthlyFee) : current.monthlyFee,
+      updatedAt: Date.now(),
+      _pendingUpload: true
+    };
+    if (updates.tutorialClass) {
+      updated.className = updates.tutorialClass === "SS 3" ? "SS 3 (WAEC Exam)" : "JSS 3 (BECE Exam)";
+    }
+    db.tutorialStudents[idx] = updated;
+    const log = this._buildLog("UPDATE_TUTORIAL_STUDENT", `Updated tutorial learner ${updated.firstName} ${updated.lastName} (${updated.className})`);
+    if (!Array.isArray(db.auditLogs)) db.auditLogs = [];
+    db.auditLogs.unshift(log);
+    this.save(db, false);
+    setTimeout(() => {
+      const fb = (typeof window !== "undefined") ? (window.OJSchoolsFirebase || window.RichVineFirebase) : null;
+      if (fb && typeof fb.saveTutorialStudent === "function") fb.saveTutorialStudent(updated);
+    }, 0);
+    return updated;
+  }
+
+  static deleteTutorialStudent(id) {
+    const db = this.get();
+    if (!Array.isArray(db.tutorialStudents)) return false;
+    const student = db.tutorialStudents.find(s => s.id === id);
+    if (!student) return false;
+    const linkedPayIds = (db.tutorialPayments || []).filter(p => p.studentId === id).map(p => p.id);
+    db.tutorialStudents = db.tutorialStudents.filter(s => s.id !== id);
+    if (Array.isArray(db.tutorialPayments)) {
+      db.tutorialPayments = db.tutorialPayments.filter(p => p.studentId !== id);
+    }
+    if (!db._pendingDeletes) db._pendingDeletes = [];
+    if (!db._tombstones) db._tombstones = {};
+    db._pendingDeletes.push({ col: "tutorialStudents", id });
+    db._tombstones[id] = Date.now();
+    linkedPayIds.forEach(pId => {
+      db._pendingDeletes.push({ col: "tutorialPayments", id: pId });
+      db._tombstones[pId] = Date.now();
+    });
+    const log = this._buildLog("DELETE_TUTORIAL_STUDENT", `Deleted tutorial learner ${student.firstName} ${student.lastName} (${student.regNo})`);
+    if (!Array.isArray(db.auditLogs)) db.auditLogs = [];
+    db.auditLogs.unshift(log);
+    this.save(db, false);
+    setTimeout(() => {
+      const fb = (typeof window !== "undefined") ? (window.OJSchoolsFirebase || window.RichVineFirebase) : null;
+      if (fb) {
+        if (typeof fb.deleteTutorialStudent === "function") fb.deleteTutorialStudent(id);
+        linkedPayIds.forEach(pId => fb.deleteTutorialPayment && fb.deleteTutorialPayment(pId));
+      }
+    }, 0);
+    return true;
+  }
+
+  static getTutorialPayments(filter = {}) {
+    const db = this.get();
+    let list = Array.isArray(db.tutorialPayments) ? [...db.tutorialPayments] : [];
+    if (filter.studentId) list = list.filter(p => p.studentId === filter.studentId);
+    if (filter.tutorialClass && filter.tutorialClass !== "All") list = list.filter(p => p.tutorialClass === filter.tutorialClass);
+    if (filter.category && filter.category !== "All") list = list.filter(p => p.category === filter.category);
+    if (filter.month && filter.month !== "All") list = list.filter(p => p.month === filter.month || (Array.isArray(p.monthsCovered) && p.monthsCovered.includes(filter.month)));
+    if (filter.startDate) list = list.filter(p => p.date >= filter.startDate);
+    if (filter.endDate) list = list.filter(p => p.date <= filter.endDate);
+    if (filter.search && String(filter.search).trim() !== "") {
+      const q = String(filter.search).toLowerCase().trim();
+      list = list.filter(p =>
+        (p.studentName && p.studentName.toLowerCase().includes(q)) ||
+        (p.receiptNo && p.receiptNo.toLowerCase().includes(q)) ||
+        (p.reference && p.reference.toLowerCase().includes(q)) ||
+        (p.categoryName && p.categoryName.toLowerCase().includes(q))
+      );
+    }
+    list.sort((a, b) => (b.date > a.date ? 1 : b.date < a.date ? -1 : (b.createdAt || 0) - (a.createdAt || 0)));
+    return list;
+  }
+
+  static getTutorialPaymentById(id) {
+    if (!id) return null;
+    const list = this.get().tutorialPayments || [];
+    return list.find(p => p.id === id || p.receiptNo === id) || null;
+  }
+
+  static addTutorialPayment(data) {
+    const db = this.get();
+    if (!Array.isArray(db.tutorialPayments)) db.tutorialPayments = [];
+    const num = db.tutorialPayments.length + 1;
+    const pad = String(num).padStart(4, "0");
+    const id = "PAY-TUT-" + Date.now().toString(36).toUpperCase() + "-" + pad;
+    const receiptNo = "TUT-" + new Date().getFullYear() + "-" + pad;
+    const amount = Number(data.amount) || 0;
+    const payment = {
+      id,
+      receiptNo: data.receiptNo || receiptNo,
+      receiptNumber: data.receiptNo || receiptNo,
+      studentId: data.studentId,
+      studentName: String(data.studentName || "").trim(),
+      tutorialClass: data.tutorialClass || "SS 3",
+      className: data.tutorialClass === "SS 3" ? "SS 3 (WAEC Exam)" : "JSS 3 (BECE Exam)",
+      category: data.category || "monthly_tuition",
+      categoryName: String(data.categoryName || "Monthly Tutorial Fee").trim(),
+      month: data.month || (data.category === "monthly_tuition" ? "october" : null),
+      monthLabel: data.monthLabel || null,
+      monthsCovered: Array.isArray(data.monthsCovered) && data.monthsCovered.length > 0 ? data.monthsCovered : (data.month ? [data.month] : []),
+      amount,
+      paymentMethod: data.paymentMethod || "Bank Transfer",
+      method: data.paymentMethod || "Bank Transfer",
+      reference: String(data.reference || "").trim(),
+      date: data.date || new Date().toISOString().slice(0, 10),
+      recordedBy: data.recordedBy || sessionStorage.getItem("oj_schools_admin_name") || "Super Admin",
+      notes: String(data.notes || "").trim(),
+      createdAt: Date.now(),
+      _pendingUpload: true
+    };
+    db.tutorialPayments.unshift(payment);
+    const log = this._buildLog("RECORD_TUTORIAL_PAYMENT", `Recorded tutorial payment of ₦${payment.amount.toLocaleString()} for ${payment.studentName} (${payment.categoryName})`);
+    log.entity = "tutorialPayments";
+    log.entityId = payment.id;
+    if (!Array.isArray(db.auditLogs)) db.auditLogs = [];
+    db.auditLogs.unshift(log);
+    this.save(db, false);
+    setTimeout(() => {
+      const fb = (typeof window !== "undefined") ? (window.OJSchoolsFirebase || window.RichVineFirebase) : null;
+      if (fb) {
+        if (typeof fb.saveTutorialPayment === "function") fb.saveTutorialPayment(payment);
+        if (typeof fb.saveLog === "function") fb.saveLog(log);
+      }
+    }, 0);
+    return payment;
+  }
+
+  static deleteTutorialPayment(id) {
+    const db = this.get();
+    if (!Array.isArray(db.tutorialPayments)) return false;
+    const payment = db.tutorialPayments.find(p => p.id === id);
+    if (!payment) return false;
+    db.tutorialPayments = db.tutorialPayments.filter(p => p.id !== id);
+    if (!db._pendingDeletes) db._pendingDeletes = [];
+    if (!db._tombstones) db._tombstones = {};
+    db._pendingDeletes.push({ col: "tutorialPayments", id });
+    db._tombstones[id] = Date.now();
+    const log = this._buildLog("DELETE_TUTORIAL_PAYMENT", `Deleted tutorial payment ${payment.receiptNo} of ₦${payment.amount} for ${payment.studentName}`);
+    if (!Array.isArray(db.auditLogs)) db.auditLogs = [];
+    db.auditLogs.unshift(log);
+    this.save(db, false);
+    setTimeout(() => {
+      const fb = (typeof window !== "undefined") ? (window.OJSchoolsFirebase || window.RichVineFirebase) : null;
+      if (fb && typeof fb.deleteTutorialPayment === "function") fb.deleteTutorialPayment(id);
+    }, 0);
+    return true;
+  }
+
+  static getTutorialStudentBalance(studentId) {
+    const student = typeof studentId === "object" ? studentId : this.getTutorialStudentById(studentId);
+    if (!student) return null;
+    const payments = this.getTutorialPayments({ studentId: student.id });
+    const allMonths = TUTORIAL_MONTHS;
+    const startMonthObj = allMonths.find(m => m.id === student.startMonth) || allMonths[0];
+    const startIndex = Math.max(0, allMonths.findIndex(m => m.id === startMonthObj.id));
+    const now = new Date();
+    const curYear = now.getFullYear();
+    const curMonthIndex = now.getMonth();
+    let activeUpToIndex = startIndex;
+    for (let i = startIndex; i < allMonths.length; i++) {
+      const m = allMonths[i];
+      if (curYear > m.year || (curYear === m.year && curMonthIndex >= m.monthIndex)) activeUpToIndex = i;
+    }
+    if (activeUpToIndex < startIndex) activeUpToIndex = startIndex;
+    const monthsExpected = allMonths.slice(startIndex, activeUpToIndex + 1);
+    const paidMonthIds = new Set();
+    let monthlyTuitionPaid = 0, examFeesPaid = 0, optionalFeesPaid = 0;
+
+    payments.forEach(p => {
+      const amt = Number(p.amount) || 0;
+      if (p.category === "monthly_tuition") {
+        monthlyTuitionPaid += amt;
+        if (p.month) paidMonthIds.add(p.month);
+        if (Array.isArray(p.monthsCovered)) p.monthsCovered.forEach(m => paidMonthIds.add(m));
+      } else if (p.category === "exam_fee" || (p.categoryName && p.categoryName.toLowerCase().includes("exam"))) {
+        examFeesPaid += amt;
+      } else {
+        optionalFeesPaid += amt;
+      }
+    });
+
+    const monthlyFee = Number(student.monthlyFee) || (student.tutorialClass === "SS 3" ? 15000 : 10000);
+    const totalMonthlyBilled = monthsExpected.length * monthlyFee;
+    const monthsPaidList = monthsExpected.filter(m => paidMonthIds.has(m.id));
+    const monthsUnpaidList = monthsExpected.filter(m => !paidMonthIds.has(m.id));
+    const totalMonthlyDue = Math.max(0, totalMonthlyBilled - monthlyTuitionPaid);
+    const totalPaid = monthlyTuitionPaid + examFeesPaid + optionalFeesPaid;
+
+    return {
+      student,
+      monthlyFee,
+      monthsExpected,
+      monthsPaid: monthsPaidList,
+      monthsUnpaid: monthsUnpaidList,
+      paidMonthIds: Array.from(paidMonthIds),
+      totalMonthlyBilled,
+      totalMonthlyPaid: monthlyTuitionPaid,
+      totalMonthlyDue,
+      examFeesPaid,
+      optionalFeesPaid,
+      totalPaid,
+      totalOutstanding: totalMonthlyDue,
+      isFullyPaid: monthsUnpaidList.length === 0,
+      paymentsCount: payments.length
+    };
+  }
+
+  static getTutorialSummary(filter = {}) {
+    const allStudents = this.getTutorialStudents();
+    const payments = this.getTutorialPayments(filter);
+    let totalStakeholdersRevenue = 0, monthlyTuitionRevenue = 0, examFeesRevenue = 0, optionalFeesRevenue = 0, jss3Revenue = 0, ss3Revenue = 0;
+    const byMonthRevenue = {};
+    TUTORIAL_MONTHS.forEach(m => { byMonthRevenue[m.id] = 0; });
+
+    payments.forEach(p => {
+      const amt = Number(p.amount) || 0;
+      totalStakeholdersRevenue += amt;
+      if (p.tutorialClass === "JSS 3") jss3Revenue += amt;
+      else ss3Revenue += amt;
+      if (p.category === "monthly_tuition") {
+        monthlyTuitionRevenue += amt;
+        if (p.month && byMonthRevenue[p.month] !== undefined) byMonthRevenue[p.month] += amt;
+      } else if (p.category === "exam_fee" || (p.categoryName && p.categoryName.toLowerCase().includes("exam"))) {
+        examFeesRevenue += amt;
+      } else {
+        optionalFeesRevenue += amt;
+      }
+    });
+
+    let totalUnpaidMonthlyDues = 0, fullyPaidStudentsCount = 0, owingStudentsCount = 0;
+    allStudents.forEach(s => {
+      const bal = this.getTutorialStudentBalance(s.id);
+      if (bal) {
+        totalUnpaidMonthlyDues += bal.totalMonthlyDue;
+        if (bal.totalMonthlyDue === 0) fullyPaidStudentsCount++;
+        else owingStudentsCount++;
+      }
+    });
+
+    return {
+      totalStakeholdersRevenue: Math.round(totalStakeholdersRevenue * 100) / 100,
+      monthlyTuitionRevenue: Math.round(monthlyTuitionRevenue * 100) / 100,
+      examFeesRevenue: Math.round(examFeesRevenue * 100) / 100,
+      optionalFeesRevenue: Math.round(optionalFeesRevenue * 100) / 100,
+      jss3Revenue: Math.round(jss3Revenue * 100) / 100,
+      ss3Revenue: Math.round(ss3Revenue * 100) / 100,
+      byMonthRevenue,
+      totalStudents: allStudents.length,
+      jss3Count: allStudents.filter(s => s.tutorialClass === "JSS 3").length,
+      ss3Count: allStudents.filter(s => s.tutorialClass === "SS 3").length,
+      totalUnpaidMonthlyDues: Math.round(totalUnpaidMonthlyDues * 100) / 100,
+      fullyPaidStudentsCount,
+      owingStudentsCount,
+      paymentsCount: payments.length
     };
   }
 

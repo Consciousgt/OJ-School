@@ -63,6 +63,11 @@ const OJSchoolsApp = (() => {
     if (el) el.textContent = val;
   }
 
+  function _setVal(id, val) {
+    const el = document.getElementById(id);
+    if (el) el.value = val;
+  }
+
   function showToast(message, type = "default", duration = 3500) {
     const toast = document.getElementById("toast-notification");
     const text  = document.getElementById("toast-text");
@@ -127,6 +132,7 @@ const OJSchoolsApp = (() => {
     else if (tab === "settings")     loadSettings();
     else if (tab === "salary")       loadSalaryTab();
     else if (tab === "stocks")       loadStocksTab();
+    else if (tab === "tutorial")     loadTutorialTab();
   }
 
   function switchTab(tab, options = {}) {
@@ -158,6 +164,7 @@ const OJSchoolsApp = (() => {
       debtors:      "Debtors Schedule",
       salary:       "Staff Salary & Payroll",
       stocks:       "Stock & Inventory Ledger",
+      tutorial:     "Tutorial & Stakeholders Division",
       "audit-logs": "Audit Trail",
       settings:     "School Settings & Fee Tariffs"
     };
@@ -611,7 +618,7 @@ const OJSchoolsApp = (() => {
           <td>
             <button class="btn-icon" title="View Profile" onclick="OJSchoolsApp.openStudentProfile('${s.id}')"><i class="fas fa-eye"></i></button>
             <button class="btn-icon" title="Record Payment" onclick="OJSchoolsApp.openAddPaymentModal('${s.id}')"><i class="fas fa-receipt"></i></button>
-            <button class="btn-icon" title="Edit Student" onclick="OJSchoolsApp.openEnrollModal('${s.id}')"><i class="fas fa-pen"></i></button>
+            <button class="btn-icon" title="Edit Student" onclick="OJSchoolsApp.openEditStudentModal('${s.id}')"><i class="fas fa-pen"></i></button>
             <button class="btn-icon btn-danger" title="Delete Student" onclick="OJSchoolsApp.deleteStudent('${s.id}')"><i class="fas fa-trash"></i></button>
           </td>
         </tr>
@@ -670,9 +677,14 @@ const OJSchoolsApp = (() => {
             </div>
             ${defaultTuition > 0 ? `<div style="font-size:11px;color:var(--gray-400);margin-bottom:6px">Tariff: <strong>${currency(defaultTuition)}</strong>/term</div>` : ""}
             <div class="class-card-revenue">Revenue: <strong>${currency(totalPaid)}</strong></div>
-            <button class="btn-primary btn-sm btn-full" style="margin-top:10px;background:${style.color}" onclick="OJSchoolsApp.viewClassStudents('${cls}')">
-              <i class="fas fa-list"></i> View Students
-            </button>
+            <div style="display:flex;gap:6px;margin-top:10px">
+              <button class="btn-primary btn-sm" style="flex:1;background:${style.color}" onclick="OJSchoolsApp.openClassDetail('${cls}')">
+                <i class="fas fa-table"></i> Details
+              </button>
+              <button class="btn-secondary btn-sm" onclick="OJSchoolsApp.viewClassStudents('${cls}')" title="Open in Learners tab">
+                <i class="fas fa-list"></i>
+              </button>
+            </div>
           </div>
         `;
       }).join("");
@@ -711,11 +723,31 @@ const OJSchoolsApp = (() => {
   // ─────────────────────────────────────────────────────────────────────────────
   // CLEARANCE
   // ─────────────────────────────────────────────────────────────────────────────
+  function onClearanceSectionChange() {
+    const secVal = document.getElementById("clear-filter-section")?.value || "";
+    updateFilterClassOptions("clear-filter-class", secVal);
+    loadClearance(secVal);
+  }
+
+  function updateClearanceSelectionCount() {
+    const count = document.querySelectorAll(".clearance-chk:checked").length;
+    _setText("clearance-selected-badge", `${count} selected`);
+  }
+
   function loadClearance(filterSection) {
     const clearEl = document.getElementById("clear-filter-section");
+    const clsEl = document.getElementById("clear-filter-class");
+    const statusEl = document.getElementById("clear-filter-status");
+    const searchEl = document.getElementById("clear-search");
+
     if (filterSection === undefined || filterSection === null) filterSection = clearEl ? clearEl.value : "";
     filterSection = (filterSection || "").trim();
     if (clearEl && clearEl.value !== filterSection) clearEl.value = filterSection;
+    if (clsEl && clsEl.options.length <= 1) updateFilterClassOptions("clear-filter-class", filterSection);
+
+    const filterClass = clsEl ? clsEl.value : "";
+    const statusFilter = statusEl ? statusEl.value : "all";
+    const searchQ = (searchEl ? searchEl.value : "").trim().toLowerCase();
 
     let students = OJSchoolsDB.getStudents();
 
@@ -724,23 +756,44 @@ const OJSchoolsApp = (() => {
         (s.section || (getSectionByClass(s.currentClass) ? getSectionByClass(s.currentClass).id : "primary")) === filterSection
       );
     }
+    if (filterClass) {
+      students = students.filter(s => s.currentClass === filterClass);
+    }
+    if (searchQ) {
+      students = students.filter(s =>
+        `${s.firstName} ${s.lastName}`.toLowerCase().includes(searchQ) ||
+        (s.regNo || "").toLowerCase().includes(searchQ) ||
+        (s.currentClass || "").toLowerCase().includes(searchQ)
+      );
+    }
 
     const tbody = document.getElementById("clearance-tbody");
     if (!tbody) return;
 
-    if (students.length === 0) {
-      tbody.innerHTML = `<tr><td colspan="7" class="empty-cell">No learners found.</td></tr>`;
+    const enriched = students.map(s => {
+      const bal = OJSchoolsDB.getStudentBalance(s.id);
+      const outstanding = bal ? bal.totalOutstanding : 0;
+      const isCleared = s.clearanceStatus === "Cleared" || outstanding <= 0;
+      return { s, bal, outstanding, isCleared };
+    }).filter(x => {
+      if (statusFilter === "cleared") return x.isCleared;
+      if (statusFilter === "pending") return !x.isCleared;
+      return true;
+    });
+
+    if (enriched.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="8" class="empty-cell">No learners found.</td></tr>`;
+      updateClearanceSelectionCount();
       return;
     }
 
-    tbody.innerHTML = students.map(s => {
-      const bal     = OJSchoolsDB.getStudentBalance(s.id);
-      const cleared = s.clearanceStatus === "Cleared";
-      const outstanding = bal ? bal.totalOutstanding : 0;
+    tbody.innerHTML = enriched.map(({ s, outstanding, isCleared }) => {
       const sec  = getSectionByClass(s.currentClass) || SCHOOL_SECTIONS.primary;
-
       return `
         <tr>
+          <td style="text-align:center">
+            <input type="checkbox" class="clearance-chk" value="${s.id}" data-cleared="${isCleared ? "1" : "0"}" onchange="OJSchoolsApp.updateClearanceSelectionCount()">
+          </td>
           <td>
             <div class="student-name-cell">
               <div class="student-avatar">${(s.firstName || "?")[0]}${(s.lastName || "?")[0]}</div>
@@ -756,24 +809,27 @@ const OJSchoolsApp = (() => {
             ${outstanding > 0 ? currency(outstanding) : "₦0.00 — Settled"}
           </td>
           <td>
-            ${cleared
+            ${isCleared
               ? `<span class="badge badge-active"><i class="fas fa-check-circle"></i> Cleared</span>`
               : `<span class="badge badge-inactive"><i class="fas fa-clock"></i> Pending</span>`}
           </td>
           <td>
-            <button class="btn-primary btn-sm" style="${cleared ? "background:#dc2626" : "background:#059669"}"
+            <button class="btn-primary btn-sm" style="${isCleared ? "background:#dc2626" : "background:#059669"}"
               onclick="OJSchoolsApp.toggleClearance('${s.id}')">
-              ${cleared ? "Revoke" : "Grant Clearance"}
+              ${isCleared ? "Revoke" : "Grant Clearance"}
             </button>
           </td>
           <td>
-            <button class="btn-secondary btn-sm" onclick="OJSchoolsApp.printClearancePass('${s.id}')" ${!cleared ? "disabled title='Grant clearance first'" : ""}>
+            <button class="btn-secondary btn-sm" onclick="OJSchoolsApp.printClearancePass('${s.id}')" ${!isCleared ? "disabled title='Grant clearance first'" : ""}>
               <i class="fas fa-print"></i> Print Pass
             </button>
           </td>
         </tr>
       `;
     }).join("");
+    const masterChk = document.getElementById("clearance-master-chk");
+    if (masterChk) masterChk.checked = false;
+    updateClearanceSelectionCount();
   }
 
   function toggleClearance(studentId) {
@@ -862,6 +918,7 @@ const OJSchoolsApp = (() => {
           <td>${p.method || "Cash"}</td>
           <td>
             <button class="btn-icon" title="Print Receipt" onclick="OJSchoolsApp.printReceipt('${p.id}')"><i class="fas fa-print"></i></button>
+            <button class="btn-icon" title="Edit Payment" onclick="OJSchoolsApp.openEditPaymentModal('${p.id}')"><i class="fas fa-pen"></i></button>
             <button class="btn-icon btn-danger" title="Void Payment" onclick="OJSchoolsApp.deletePayment('${p.id}')"><i class="fas fa-trash"></i></button>
           </td>
         </tr>
@@ -1169,6 +1226,7 @@ const OJSchoolsApp = (() => {
           <td class="amount-cell"><strong>${currency(e.amount)}</strong></td>
           <td>${e.method || "Cash"}</td>
           <td>
+            <button class="btn-icon" title="Edit Expense" onclick="OJSchoolsApp.openEditExpenseModal('${e.id}')"><i class="fas fa-pen"></i></button>
             <button class="btn-icon btn-danger" title="Delete Expense" onclick="OJSchoolsApp.deleteExpense('${e.id}')"><i class="fas fa-trash"></i></button>
           </td>
         </tr>
@@ -1189,7 +1247,48 @@ const OJSchoolsApp = (() => {
   }
 
   function loadReports() {
-    // Buttons are trigger-based
+    const sections = Object.values(SCHOOL_SECTIONS || {});
+    const feeCats = OJSchoolsDB.getFeeCategories ? OJSchoolsDB.getFeeCategories() : [];
+    const fillSec = (id) => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      const cur = el.value || "All";
+      el.innerHTML = `<option value="All">All Sections</option>` + sections.map(s => `<option value="${s.id}" ${s.id === cur ? "selected" : ""}>${s.name}</option>`).join("");
+    };
+    const fillCls = (id, secId = "All") => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      const classes = OJSchoolsDB.getClasses ? OJSchoolsDB.getClasses(secId === "All" ? null : secId) : [];
+      const cur = el.value || "All";
+      el.innerHTML = `<option value="All">All Classes</option>` + classes.map(c => `<option value="${c.name}" ${c.name === cur ? "selected" : ""}>${c.name}</option>`).join("");
+    };
+    const fillCat = (id) => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      const cur = el.value || "All";
+      el.innerHTML = `<option value="All">All Categories</option>` + feeCats.map(c => `<option value="${c.id}" ${c.id === cur ? "selected" : ""}>${c.name}</option>`).join("");
+    };
+    ["report-section-filter", "cat-report-section", "cls-report-section", "fn-section-filter"].forEach(fillSec);
+    fillCls("report-class-filter", document.getElementById("report-section-filter")?.value || "All");
+    fillCls("cat-report-class", document.getElementById("cat-report-section")?.value || "All");
+    fillCls("cls-report-class", document.getElementById("cls-report-section")?.value || "All");
+    fillCls("fn-class-filter", document.getElementById("fn-section-filter")?.value || "All");
+    fillCat("report-category-filter");
+    fillCat("cat-report-category");
+
+    const cfg = OJSchoolsDB.getConfig ? OJSchoolsDB.getConfig() : {};
+    if (document.getElementById("fn-bank-name") && !document.getElementById("fn-bank-name").value) {
+      document.getElementById("fn-bank-name").value = cfg.bankName || "Zenith Bank Plc";
+    }
+    if (document.getElementById("fn-bank-acct-name") && !document.getElementById("fn-bank-acct-name").value) {
+      document.getElementById("fn-bank-acct-name").value = cfg.accountName || cfg.schoolName || "OJ SCHOOLS";
+    }
+    if (document.getElementById("fn-bank-acct-no") && !document.getElementById("fn-bank-acct-no").value) {
+      document.getElementById("fn-bank-acct-no").value = cfg.accountNumber || "";
+    }
+    _populateFeeNoticeStudentSelect();
+    renderFeeNoticeRoster();
+    updateAdditionalFeesSummary();
   }
 
   // ─────────────────────────────────────────────────────────────────────────────
@@ -1581,26 +1680,101 @@ const OJSchoolsApp = (() => {
   }
 
   // ─────────────────────────────────────────────────────────────────────────────
-  // MODALS — EXPENSE
+  // MODALS — EXPENSE (Single or Multi-Item)
   // ─────────────────────────────────────────────────────────────────────────────
+  function addExpenseItemRow(defaults = {}) {
+    const container = document.getElementById("expense-items-container");
+    if (!container) return;
+    const row = document.createElement("div");
+    row.className = "expense-item-row";
+    row.style.cssText = "display:grid;grid-template-columns:2fr 1.2fr 1.2fr 1fr auto;gap:8px;align-items:center;background:#fff;padding:8px;border:1px solid #e2e8f0;border-radius:8px";
+    row.innerHTML = `
+      <input type="text" class="form-control exp-row-title" placeholder="Item title (e.g. Generator Diesel)" value="${(defaults.title || "").replace(/"/g, "&quot;")}" required>
+      <select class="form-control exp-row-cat">
+        <option value="Utilities">Utilities</option><option value="Staff Payroll">Staff Payroll</option>
+        <option value="Welfare">Welfare</option><option value="Maintenance">Maintenance</option>
+        <option value="Security">Security</option><option value="Administration">Administration</option>
+        <option value="Transport">Transport</option><option value="Infrastructure">Infrastructure</option>
+        <option value="Laboratory">Laboratory</option><option value="Examination">Examination</option>
+        <option value="Others">Others</option>
+      </select>
+      <select class="form-control exp-row-account">
+        <option value="general">General / Central</option>
+        <option value="primary">Primary Section</option>
+        <option value="junior">Junior Secondary</option>
+        <option value="senior">Senior Secondary</option>
+        <option value="tutorial">Tutorial Section</option>
+      </select>
+      <input type="text" inputmode="decimal" class="form-control exp-row-amount" placeholder="₦ Amount" value="${defaults.amount || ""}" oninput="OJSchoolsApp.updateExpenseItemsTotal()" required>
+      <button type="button" class="btn-icon btn-danger" onclick="OJSchoolsApp.removeExpenseItemRow(this)" title="Remove row"><i class="fas fa-trash"></i></button>
+    `;
+    if (defaults.category) row.querySelector(".exp-row-cat").value = defaults.category;
+    if (defaults.account) row.querySelector(".exp-row-account").value = defaults.account;
+    container.appendChild(row);
+    updateExpenseItemsTotal();
+  }
+
+  function removeExpenseItemRow(btn) {
+    const container = document.getElementById("expense-items-container");
+    const rows = container ? container.querySelectorAll(".expense-item-row") : [];
+    if (rows.length <= 1) return showToast("At least one expense item is required.", "warning");
+    btn.closest(".expense-item-row")?.remove();
+    updateExpenseItemsTotal();
+  }
+
+  function updateExpenseItemsTotal() {
+    let total = 0;
+    document.querySelectorAll(".expense-item-row .exp-row-amount").forEach(inp => {
+      total += parseAmount(inp.value);
+    });
+    _setText("exp-items-total-display", currency(total));
+  }
+
   function openExpenseModal() {
     const form = document.getElementById("expense-form");
     if (form) form.reset();
     const dateEl = document.getElementById("exp-date");
     if (dateEl) dateEl.value = new Date().toISOString().split("T")[0];
+    const container = document.getElementById("expense-items-container");
+    if (container) {
+      container.innerHTML = "";
+      addExpenseItemRow();
+    }
     openModal("modal-expense");
   }
 
   function saveExpense(e) {
     if (e && typeof e.preventDefault === "function") e.preventDefault();
+    const period = document.getElementById("exp-period")?.value || "one_time";
+    const method = document.getElementById("exp-method")?.value || "Cash";
+    const date   = document.getElementById("exp-date")?.value || new Date().toISOString().split("T")[0];
+    const notes  = document.getElementById("exp-notes")?.value?.trim() || "";
+
+    const rows = Array.from(document.querySelectorAll("#expense-items-container .expense-item-row"));
+    if (rows.length > 0) {
+      const batch = [];
+      for (const row of rows) {
+        const title = row.querySelector(".exp-row-title")?.value?.trim() || "";
+        const category = row.querySelector(".exp-row-cat")?.value || "Others";
+        const account = row.querySelector(".exp-row-account")?.value || "general";
+        const amount = parseAmount(row.querySelector(".exp-row-amount")?.value || "0");
+        if (!title) { showToast("Every expense row needs a title.", "error"); return; }
+        if (amount <= 0) { showToast("Every expense row amount must be greater than zero.", "error"); return; }
+        batch.push({ title, description: title, category, account, section: account, period, method, paymentMethod: method, date, notes });
+      }
+      OJSchoolsDB.addExpenses(batch);
+      const grand = batch.reduce((s, b) => s + b.amount, 0);
+      closeModal("modal-expense");
+      refreshCurrentTab();
+      if (currentTab !== "dashboard") loadDashboard();
+      if (currentTab !== "expenses") loadExpenses();
+      showToast(`${batch.length} expense item(s) totalling ${currency(grand)} logged.`, "success");
+      return;
+    }
+
     const title  = document.getElementById("exp-title")?.value?.trim() || "";
     const amount = parseAmount(document.getElementById("exp-amount")?.value || "0");
     const account= document.getElementById("exp-account")?.value || "general";
-    const period = document.getElementById("exp-period")?.value  || "monthly";
-    const method = document.getElementById("exp-method")?.value  || "Cash";
-    const date   = document.getElementById("exp-date")?.value;
-    const notes  = document.getElementById("exp-notes")?.value?.trim() || "";
-
     if (!title)     { showToast("Expense title is required.", "error"); return; }
     if (amount <= 0) { showToast("Amount must be greater than zero.", "error"); return; }
 
@@ -1669,6 +1843,13 @@ const OJSchoolsApp = (() => {
       avatarEl.textContent = `${(stu.firstName || "?")[0]}${(stu.lastName || "?")[0]}`;
       avatarEl.style.background = sec.color;
     }
+
+    const stmtBtn = document.getElementById("profile-btn-statement");
+    if (stmtBtn) stmtBtn.onclick = () => OJSchoolsReports.printStudentStatement(studentId);
+    const feeBillBtn = document.getElementById("profile-btn-fee-bill");
+    if (feeBillBtn) feeBillBtn.onclick = () => printSingleStudentBill(studentId);
+    const editBtn = document.getElementById("profile-btn-edit");
+    if (editBtn) editBtn.onclick = () => { closeModal("modal-profile"); openEditStudentModal(studentId); };
 
     openModal("modal-profile");
   }
@@ -2853,10 +3034,1046 @@ function loadSalaryTab() {
 
 
 
-  // ════════════════════════════════════════════════════════════════
-  // Expense Category Multi-Select Checkbox Dropdown helpers
-  // ════════════════════════════════════════════════════════════════
-  
+  // ══════════════════════════════════════════════════════════════════════════
+  // RICHVINE PARITY CONTROLLERS (NO CBT)
+  // ══════════════════════════════════════════════════════════════════════════
+
+  // ── 1. Class Detail & Batch Clearance ──────────────────────────────────────
+  function openClassDetail(className) {
+    OJSchoolsApp.currentDetailClass = className;
+    const students = OJSchoolsDB.getStudents({ class: className });
+    const payments = OJSchoolsDB.getPayments({ class: className });
+    const collected = payments.reduce((s, p) => s + Number(p.amount || 0), 0);
+    const sec = typeof getSectionByClass === "function" ? getSectionByClass(className) : null;
+
+    _setText("class-detail-title", `${className} — Class Records`);
+    _setText("class-detail-section", sec?.name || "");
+    _setText("class-detail-count", students.length);
+    _setText("class-detail-revenue", currency(collected));
+
+    const tbody = document.getElementById("class-detail-students-body");
+    if (tbody) {
+      tbody.innerHTML = students.length ? students.map(s => {
+        const bal = OJSchoolsDB.getStudentBalance(s.id);
+        return `<tr>
+          <td style="font-family:monospace">${s.regNo || "—"}</td>
+          <td><b>${s.firstName} ${s.lastName}</b></td>
+          <td class="amount-cell">${currency(s.termFee || 0)}</td>
+          <td class="amount-cell" style="color:#059669;font-weight:700">${currency(bal ? bal.totalPaid : 0)}</td>
+          <td class="amount-cell" style="color:${(bal?.arrearsRemaining || 0) > 0 ? "#b45309" : "#059669"}">${currency(bal ? bal.arrearsRemaining : 0)}</td>
+          <td class="amount-cell" style="color:${(bal?.totalOutstanding || 0) > 0 ? "#dc2626" : "#059669"};font-weight:700">${currency(bal ? bal.totalOutstanding : 0)}</td>
+          <td>
+            <button class="btn-icon" title="Profile" onclick="OJSchoolsApp.closeModal('modal-class-detail');OJSchoolsApp.openStudentProfile('${s.id}')"><i class="fas fa-user"></i></button>
+            <button class="btn-icon" title="Record Payment" onclick="OJSchoolsApp.closeModal('modal-class-detail');OJSchoolsApp.openAddPaymentModal('${s.id}')"><i class="fas fa-receipt"></i></button>
+            <button class="btn-icon" title="Edit Student" onclick="OJSchoolsApp.closeModal('modal-class-detail');OJSchoolsApp.openEditStudentModal('${s.id}')"><i class="fas fa-pen"></i></button>
+          </td>
+        </tr>`;
+      }).join("") : `<tr><td colspan="7" class="empty-cell">No learners enrolled in ${className} yet.</td></tr>`;
+    }
+    openModal("modal-class-detail");
+  }
+
+  function toggleSelectAllClearance(checked) {
+    document.querySelectorAll(".clearance-chk").forEach(chk => { chk.checked = !!checked; });
+    const m = document.getElementById("clearance-master-chk");
+    if (m) m.checked = !!checked;
+    updateClearanceSelectionCount();
+  }
+
+  function selectClearedOnly() {
+    document.querySelectorAll(".clearance-chk").forEach(chk => { chk.checked = chk.getAttribute("data-cleared") === "1"; });
+    updateClearanceSelectionCount();
+  }
+
+  function selectPendingOnly() {
+    document.querySelectorAll(".clearance-chk").forEach(chk => { chk.checked = chk.getAttribute("data-cleared") === "0"; });
+    updateClearanceSelectionCount();
+  }
+
+  function _getSelectedClearanceStudents(defaultSelector) {
+    let chks = Array.from(document.querySelectorAll(".clearance-chk:checked"));
+    if (!chks.length && defaultSelector) {
+      chks = Array.from(document.querySelectorAll(defaultSelector));
+      chks.forEach(c => { c.checked = true; });
+      updateClearanceSelectionCount();
+    }
+    if (!chks.length) {
+      chks = Array.from(document.querySelectorAll(".clearance-chk"));
+      chks.forEach(c => { c.checked = true; });
+      updateClearanceSelectionCount();
+    }
+    return chks.map(c => OJSchoolsDB.getStudentById(c.value)).filter(Boolean);
+  }
+
+  function printSelectedClearancePasses() {
+    const students = _getSelectedClearanceStudents('.clearance-chk[data-cleared="1"]');
+    if (!students.length) return showAlert("No learners available to print clearance passes.", "warning");
+    OJSchoolsReports.printExamClearancePasses(students);
+  }
+
+  function printSelectedFeeReminders() {
+    const students = _getSelectedClearanceStudents('.clearance-chk[data-cleared="0"]');
+    if (!students.length) return showAlert("No learners available to print fee reminders.", "warning");
+    OJSchoolsReports.printFeeReminders(students);
+  }
+
+  // ── 2. Edit Modals (Student, Payment, Expense) ─────────────────────────────
+  function openEditStudentModal(studentId) {
+    const s = OJSchoolsDB.getStudentById(studentId);
+    if (!s) return showToast("Learner not found.", "error");
+    _setVal("edit-s-id", s.id);
+    _setVal("edit-s-firstname", s.firstName || "");
+    _setVal("edit-s-lastname", s.lastName || "");
+    _setVal("edit-s-gender", s.gender || "Male");
+    _setVal("edit-s-dob", s.dob || "");
+    _setVal("edit-s-parent-name", s.parentName || "");
+    _setVal("edit-s-parent-phone", s.parentPhone || "");
+    _setVal("edit-s-parent-email", s.parentEmail || "");
+    _setVal("edit-s-address", s.address || "");
+    _setVal("edit-s-status", s.status || "Active");
+    _setVal("edit-s-term-fee", formatAmount(s.termFee || 0, true));
+    _setVal("edit-s-next-term-fee", s.nextTermFee ? formatAmount(s.nextTermFee, true) : "");
+    _setVal("edit-s-arrears", formatAmount(s.arrears || 0, true));
+
+    const classSel = document.getElementById("edit-s-class");
+    if (classSel) {
+      classSel.innerHTML = "";
+      Object.values(SCHOOL_SECTIONS || {}).forEach(sec => {
+        const og = document.createElement("optgroup");
+        og.label = sec.name;
+        (sec.classes || []).forEach(cls => {
+          const opt = document.createElement("option");
+          opt.value = cls; opt.textContent = cls;
+          if (cls === s.currentClass) opt.selected = true;
+          og.appendChild(opt);
+        });
+        classSel.appendChild(og);
+      });
+    }
+    bindCurrencyInput(document.getElementById("edit-s-term-fee"));
+    bindCurrencyInput(document.getElementById("edit-s-next-term-fee"));
+    bindCurrencyInput(document.getElementById("edit-s-arrears"));
+    openModal("modal-edit-student");
+  }
+
+  function handleEditStudentSubmit(e) {
+    if (e) e.preventDefault();
+    const id = document.getElementById("edit-s-id")?.value;
+    const fields = {
+      firstName: document.getElementById("edit-s-firstname")?.value?.trim() || "",
+      lastName: document.getElementById("edit-s-lastname")?.value?.trim() || "",
+      gender: document.getElementById("edit-s-gender")?.value || "Male",
+      dob: document.getElementById("edit-s-dob")?.value || "",
+      currentClass: document.getElementById("edit-s-class")?.value || "",
+      status: document.getElementById("edit-s-status")?.value || "Active",
+      termFee: parseAmount(document.getElementById("edit-s-term-fee")?.value),
+      nextTermFee: document.getElementById("edit-s-next-term-fee")?.value?.trim() ? parseAmount(document.getElementById("edit-s-next-term-fee").value) : null,
+      arrears: parseAmount(document.getElementById("edit-s-arrears")?.value),
+      parentName: document.getElementById("edit-s-parent-name")?.value?.trim() || "",
+      parentPhone: document.getElementById("edit-s-parent-phone")?.value?.trim() || "",
+      parentEmail: document.getElementById("edit-s-parent-email")?.value?.trim() || "",
+      address: document.getElementById("edit-s-address")?.value?.trim() || ""
+    };
+    if (!fields.firstName || !fields.lastName || !fields.currentClass) {
+      return showAlert("First name, last name, and class are required.", "warning");
+    }
+    OJSchoolsDB.updateStudent(id, fields);
+    closeModal("modal-edit-student");
+    refreshCurrentTab();
+    if (currentTab !== "dashboard") loadDashboard();
+    showToast(`Profile updated for ${fields.firstName} ${fields.lastName}`, "success");
+  }
+
+  function openEditPaymentModal(paymentId) {
+    const p = (OJSchoolsDB.getPayments() || []).find(x => x.id === paymentId);
+    if (!p) return showToast("Payment record not found.", "error");
+    _setVal("edit-pay-id", p.id);
+    _setText("edit-pay-student-info", `${p.studentName || ""} · ${p.studentClass || ""} · ${p.receiptNumber || p.receiptNo || p.id}`);
+    _setVal("edit-pay-amount", formatAmount(p.amount || 0, true));
+    _setVal("edit-pay-date", p.date || "");
+    _setVal("edit-pay-method", p.method || p.paymentMethod || "Bank Transfer");
+    _setVal("edit-pay-term", p.term || "1st Term");
+    _setVal("edit-pay-reference", p.reference || "");
+    _setVal("edit-pay-description", p.notes || p.description || "");
+    const catSel = document.getElementById("edit-pay-category");
+    if (catSel) {
+      const cats = OJSchoolsDB.getFeeCategories ? OJSchoolsDB.getFeeCategories() : [];
+      catSel.innerHTML = cats.map(c => `<option value="${c.id}" ${c.id === p.category ? "selected" : ""}>${c.name}</option>`).join("");
+    }
+    bindCurrencyInput(document.getElementById("edit-pay-amount"));
+    openModal("modal-edit-payment");
+  }
+
+  function handleEditPaymentSubmit(e) {
+    if (e) e.preventDefault();
+    const id = document.getElementById("edit-pay-id")?.value;
+    const catSel = document.getElementById("edit-pay-category");
+    const catId = catSel?.value || "school_fees";
+    const catName = catSel?.options[catSel.selectedIndex]?.text || "Tuition / School Fees";
+    const method = document.getElementById("edit-pay-method")?.value || "Bank Transfer";
+    const amount = parseAmount(document.getElementById("edit-pay-amount")?.value);
+    const date = document.getElementById("edit-pay-date")?.value;
+    if (!amount || amount <= 0) return showAlert("Enter a valid payment amount.", "warning");
+    if (!date) return showAlert("Enter a valid date.", "warning");
+
+    OJSchoolsDB.updatePayment(id, {
+      amount,
+      category: catId,
+      categoryName: catName,
+      method,
+      paymentMethod: method,
+      date,
+      term: document.getElementById("edit-pay-term")?.value || "1st Term",
+      reference: document.getElementById("edit-pay-reference")?.value?.trim() || "",
+      notes: document.getElementById("edit-pay-description")?.value?.trim() || "",
+      description: document.getElementById("edit-pay-description")?.value?.trim() || ""
+    });
+    closeModal("modal-edit-payment");
+    refreshCurrentTab();
+    if (currentTab !== "dashboard") loadDashboard();
+    showToast("Payment record updated successfully.", "success");
+  }
+
+  function openEditExpenseModal(expenseId) {
+    const exp = (OJSchoolsDB.getExpenses() || []).find(e => e.id === expenseId);
+    if (!exp) return showToast("Expense record not found.", "error");
+    _setVal("edit-exp-id", exp.id);
+    _setText("edit-exp-meta-info", `${exp.id} · Logged on ${exp.date || "—"}`);
+    _setVal("edit-exp-desc", exp.title || exp.description || "");
+    _setVal("edit-exp-cat", exp.category || "Others");
+    _setVal("edit-exp-section", exp.section || exp.account || "general");
+    _setVal("edit-exp-amount", formatAmount(exp.amount || 0, true));
+    _setVal("edit-exp-date", exp.date || "");
+    _setVal("edit-exp-period", exp.period || "one_time");
+    _setVal("edit-exp-method", exp.method || exp.paymentMethod || "Bank Transfer");
+    _setVal("edit-exp-notes", exp.notes || "");
+    bindCurrencyInput(document.getElementById("edit-exp-amount"));
+    openModal("modal-edit-expense");
+  }
+
+  function handleEditExpenseSubmit(e) {
+    if (e) e.preventDefault();
+    const id = document.getElementById("edit-exp-id")?.value;
+    const desc = document.getElementById("edit-exp-desc")?.value?.trim() || "";
+    const amount = parseAmount(document.getElementById("edit-exp-amount")?.value);
+    const date = document.getElementById("edit-exp-date")?.value;
+    if (!desc || !amount || amount <= 0 || !date) {
+      return showAlert("Description, valid amount, and date are required.", "warning");
+    }
+    const sec = document.getElementById("edit-exp-section")?.value || "general";
+    const method = document.getElementById("edit-exp-method")?.value || "Bank Transfer";
+    OJSchoolsDB.updateExpense(id, {
+      title: desc,
+      description: desc,
+      category: document.getElementById("edit-exp-cat")?.value || "Others",
+      section: sec,
+      account: sec,
+      amount,
+      date,
+      period: document.getElementById("edit-exp-period")?.value || "one_time",
+      method,
+      paymentMethod: method,
+      notes: document.getElementById("edit-exp-notes")?.value?.trim() || ""
+    });
+    closeModal("modal-edit-expense");
+    refreshCurrentTab();
+    if (currentTab !== "dashboard") loadDashboard();
+    showToast("Expense record corrected successfully.", "success");
+  }
+
+  // ── 3. Next-Term Fee Bills & Roster Worksheet ─────────────────────────────
+  function onClsReportSectionChange() {
+    const sec = document.getElementById("cls-report-section")?.value || "All";
+    const el = document.getElementById("cls-report-class");
+    if (!el) return;
+    const classes = OJSchoolsDB.getClasses ? OJSchoolsDB.getClasses(sec === "All" ? null : sec) : [];
+    el.innerHTML = `<option value="All">All Classes</option>` + classes.map(c => `<option value="${c.name}">${c.name}</option>`).join("");
+  }
+
+  function onFeeNoticeTargetChange() {
+    const target = document.getElementById("fn-target-scope")?.value || "class";
+    const secWrap = document.getElementById("fn-section-wrap");
+    const clsWrap = document.getElementById("fn-class-wrap");
+    const stuGroup = document.getElementById("fn-student-group");
+    if (secWrap) secWrap.style.display = target === "class" ? "" : "none";
+    if (clsWrap) clsWrap.style.display = target === "class" ? "" : "none";
+    if (stuGroup) stuGroup.style.display = target === "student" ? "" : "none";
+    renderFeeNoticeRoster();
+  }
+
+  function _populateFeeNoticeStudentSelect() {
+    const sel = document.getElementById("fn-student-select");
+    if (!sel) return;
+    const cur = sel.value;
+    const students = OJSchoolsDB.getStudents().filter(s => s.status === "Active");
+    sel.innerHTML = `<option value="">-- Choose Learner --</option>` + students.map(s => `<option value="${s.id}" ${s.id === cur ? "selected" : ""}>${s.firstName} ${s.lastName} (${s.regNo}) - ${s.currentClass}</option>`).join("");
+  }
+
+  function onFeeNoticeSectionChange() {
+    const sec = document.getElementById("fn-section-filter")?.value || "All";
+    const el = document.getElementById("fn-class-filter");
+    if (el) {
+      const classes = OJSchoolsDB.getClasses ? OJSchoolsDB.getClasses(sec === "All" ? null : sec) : [];
+      el.innerHTML = `<option value="All">All Classes</option>` + classes.map(c => `<option value="${c.name}">${c.name}</option>`).join("");
+    }
+    renderFeeNoticeRoster();
+  }
+
+  function onFeeNoticeClassChange() {
+    renderFeeNoticeRoster();
+  }
+
+  function addAdditionalFeeRow(defaultName = "", defaultAmount = 0) {
+    const container = document.getElementById("fn-additional-fees-container");
+    if (!container) return;
+    const div = document.createElement("div");
+    div.className = "fn-additional-fee-row";
+    div.style.cssText = "display:flex;gap:8px;align-items:center;background:#fff;border:1px solid #cbd5e1;border-radius:6px;padding:6px 10px;flex-wrap:wrap";
+    div.innerHTML = `
+      <input type="text" class="form-control fn-fee-item-name" placeholder="Fee item label" value="${String(defaultName).replace(/"/g, "&quot;")}" style="flex:2;min-width:160px" oninput="OJSchoolsApp.updateAdditionalFeesSummary()">
+      <input type="number" class="form-control fn-fee-item-amount" placeholder="₦ Amount" value="${defaultAmount > 0 ? defaultAmount : ""}" min="0" step="500" style="flex:1;min-width:110px" oninput="OJSchoolsApp.updateAdditionalFeesSummary()">
+      <button type="button" class="btn-icon btn-danger" onclick="OJSchoolsApp.removeAdditionalFeeRow(this)"><i class="fas fa-trash"></i></button>`;
+    container.appendChild(div);
+    updateAdditionalFeesSummary();
+  }
+
+  function removeAdditionalFeeRow(btn) {
+    btn.closest(".fn-additional-fee-row")?.remove();
+    updateAdditionalFeesSummary();
+  }
+
+  function _getAdditionalFeeItems() {
+    const items = [];
+    document.querySelectorAll(".fn-additional-fee-row").forEach(row => {
+      const label = (row.querySelector(".fn-fee-item-name")?.value || "").trim();
+      const amount = parseFloat(row.querySelector(".fn-fee-item-amount")?.value || "0") || 0;
+      if (label && amount > 0) items.push({ label, name: label, amount });
+    });
+    return items;
+  }
+
+  function updateAdditionalFeesSummary() {
+    const items = _getAdditionalFeeItems();
+    const sum = items.reduce((s, i) => s + i.amount, 0);
+    _setText("fn-additional-fees-subtotal", `Additional Levies: ${currency(sum)} (${items.length} item${items.length === 1 ? "" : "s"})`);
+    document.querySelectorAll(".fn-student-fee-input").forEach(onRosterFeeInput);
+  }
+
+  function _getFilteredFeeNoticeStudents() {
+    const target = document.getElementById("fn-target-scope")?.value || "class";
+    const sec = document.getElementById("fn-section-filter")?.value || "All";
+    const cls = document.getElementById("fn-class-filter")?.value || "All";
+    const sid = document.getElementById("fn-student-select")?.value || "";
+    let list = OJSchoolsDB.getStudents().filter(s => s.status === "Active");
+    if (target === "student") list = sid ? list.filter(s => s.id === sid) : [];
+    else if (target === "class") {
+      if (sec !== "All") list = list.filter(s => s.section === sec);
+      if (cls !== "All") list = list.filter(s => s.currentClass === cls);
+    }
+    return list;
+  }
+
+  function renderFeeNoticeRoster() {
+    const tbody = document.getElementById("fn-roster-tbody");
+    if (!tbody) return;
+    const students = _getFilteredFeeNoticeStudents();
+    _setText("fn-roster-count", `${students.length} Learner${students.length === 1 ? "" : "s"}`);
+    if (!students.length) {
+      tbody.innerHTML = `<tr><td colspan="7" class="empty-cell">No learners match the selected scope.</td></tr>`;
+      return;
+    }
+    const extraTotal = _getAdditionalFeeItems().reduce((s, i) => s + i.amount, 0);
+    tbody.innerHTML = students.map((s, idx) => {
+      const bal = OJSchoolsDB.getStudentBalance(s.id);
+      const arrears = bal ? bal.totalOutstanding : (Number(s.arrears) || 0);
+      const nextFee = s.nextTermFee != null ? Number(s.nextTermFee) : (Number(s.termFee) || 0);
+      const tot = nextFee + arrears + extraTotal;
+      return `<tr>
+        <td>${idx + 1}</td>
+        <td><b>${s.firstName} ${s.lastName}</b><br><small style="color:var(--gray-400)">${s.regNo}</small></td>
+        <td>${s.currentClass}</td>
+        <td style="text-align:right">${currency(s.termFee || 0)}</td>
+        <td style="text-align:right"><input type="number" class="form-control fn-student-fee-input" data-student-id="${s.id}" data-arrears="${arrears}" value="${nextFee}" min="0" step="500" style="width:115px;text-align:right;margin-left:auto" oninput="OJSchoolsApp.onRosterFeeInput(this)"></td>
+        <td style="text-align:right;color:${arrears > 0 ? "#dc2626" : "#059669"}">${currency(arrears)}</td>
+        <td style="text-align:right;font-weight:800" id="fn-row-total-${s.id}">${currency(tot)}</td>
+      </tr>`;
+    }).join("");
+  }
+
+  function onRosterFeeInput(inp) {
+    if (!inp) return;
+    const sid = inp.getAttribute("data-student-id");
+    const arrears = parseFloat(inp.getAttribute("data-arrears") || "0") || 0;
+    const fee = parseFloat(inp.value || "0") || 0;
+    const extraTotal = _getAdditionalFeeItems().reduce((s, i) => s + i.amount, 0);
+    _setText(`fn-row-total-${sid}`, currency(fee + arrears + extraTotal));
+  }
+
+  function applyBatchNextTermFee() {
+    const val = parseFloat(document.getElementById("fn-batch-fee-val")?.value || "0");
+    if (isNaN(val) || val < 0) return showAlert("Enter a valid batch fee.", "warning");
+    const inputs = document.querySelectorAll(".fn-student-fee-input");
+    if (!inputs.length) return showAlert("No learners displayed in worksheet.", "info");
+    inputs.forEach(inp => { inp.value = val; onRosterFeeInput(inp); });
+    showToast(`Applied ${currency(val)} to ${inputs.length} learner(s).`, "success");
+  }
+
+  function printSingleStudentBill(studentId) {
+    const student = OJSchoolsDB.getStudentById(studentId);
+    if (!student) return showToast("Learner not found.", "error");
+    const cfg = OJSchoolsDB.getConfig ? OJSchoolsDB.getConfig() : {};
+    const termLabel = `${document.getElementById("fn-next-term")?.value || "2nd Term"} ${document.getElementById("fn-next-session")?.value || cfg.currentSession || "2026/2027"}`;
+    const deadlineDate = document.getElementById("fn-resumption-date")?.value || "Resumption Week";
+    OJSchoolsReports.printFeeNotices([student], {
+      termLabel,
+      deadlineDate,
+      additionalFees: _getAdditionalFeeItems(),
+      includeCleared: true,
+      bank: {
+        bankName: document.getElementById("fn-bank-name")?.value || cfg.bankName,
+        accountName: document.getElementById("fn-bank-acct-name")?.value || cfg.accountName,
+        accountNumber: document.getElementById("fn-bank-acct-no")?.value || cfg.accountNumber
+      }
+    });
+  }
+
+  function generateFeeNotices() {
+    const baseStudents = _getFilteredFeeNoticeStudents();
+    if (!baseStudents.length) return showAlert("Select at least one active learner.", "warning");
+    const cfg = OJSchoolsDB.getConfig ? OJSchoolsDB.getConfig() : {};
+    const bankName = (document.getElementById("fn-bank-name")?.value || cfg.bankName || "").trim();
+    const accountName = (document.getElementById("fn-bank-acct-name")?.value || cfg.accountName || "").trim();
+    const accountNumber = (document.getElementById("fn-bank-acct-no")?.value || cfg.accountNumber || "").trim();
+    if (OJSchoolsDB.updateConfig && (bankName || accountName || accountNumber)) {
+      OJSchoolsDB.updateConfig({ bankName, accountName, accountNumber });
+    }
+    const prepared = baseStudents.map(s => {
+      const inp = document.querySelector(`.fn-student-fee-input[data-student-id="${s.id}"]`);
+      const customNextFee = inp ? (parseFloat(inp.value) || 0) : (s.nextTermFee ?? s.termFee ?? 0);
+      if (inp && Number(s.nextTermFee) !== customNextFee) {
+        OJSchoolsDB.updateStudent(s.id, { nextTermFee: customNextFee });
+      }
+      return { ...s, customNextFee };
+    });
+    const termLabel = `${document.getElementById("fn-next-term")?.value || "2nd Term"} ${document.getElementById("fn-next-session")?.value || cfg.currentSession || "2026/2027"}`;
+    const deadlineDate = document.getElementById("fn-resumption-date")?.value || "Resumption Week";
+    OJSchoolsReports.printFeeNotices(prepared, {
+      termLabel,
+      deadlineDate,
+      additionalFees: _getAdditionalFeeItems(),
+      includeCleared: true,
+      bank: { bankName, accountName, accountNumber }
+    });
+  }
+
+  // ── 4. Bulk CSV Payments Import & Full JSON Backup/Restore ────────────────
+  let _bulkCsvRows = [];
+
+  function openBulkPaymentImport() {
+    _bulkCsvRows = [];
+    const prev = document.getElementById("bulk-csv-preview"); if (prev) prev.style.display = "none";
+    const btn = document.getElementById("bulk-import-confirm-btn"); if (btn) btn.style.display = "none";
+    const txt = document.getElementById("bulk-csv-text"); if (txt) txt.value = "";
+    openModal("modal-bulk-payment-import");
+  }
+
+  function downloadPaymentCsvTemplate() {
+    const students = OJSchoolsDB.getStudents().slice(0, 3);
+    let csv = "Date,RegNo,Amount,Category,Method,Reference,Description\n";
+    if (students.length) {
+      students.forEach((s, i) => {
+        csv += `2026-10-${String(15 + i).padStart(2, "0")},${s.regNo || s.id},${s.termFee || 35000},school_fees,Cash,,Tuition installment\n`;
+      });
+    } else {
+      csv += "2026-10-15,OJS/2026/001,35000,school_fees,Cash,,\n";
+    }
+    OJSchoolsReports.triggerDownload(csv, "OJ_Schools_Bulk_Payment_Template.csv");
+  }
+
+  function loadBulkCsvFile(event) {
+    const file = event?.target?.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = ev => {
+      _setVal("bulk-csv-text", ev.target.result || "");
+      showToast("CSV loaded. Click Preview CSV to validate.", "success");
+    };
+    reader.readAsText(file);
+  }
+
+  function parseBulkCsv() {
+    const raw = (document.getElementById("bulk-csv-text")?.value || "").trim();
+    if (!raw) return showAlert("Paste or upload CSV data first.", "warning");
+    const students = OJSchoolsDB.getStudents();
+    const lines = raw.split(/\r?\n/);
+    const rows = [], errors = [];
+    lines.forEach((lineRaw, idx) => {
+      const line = lineRaw.trim();
+      if (!line || line.startsWith("#") || line.toLowerCase().startsWith("date,regno")) return;
+      const cols = line.split(",").map(c => c.trim().replace(/^"|"$/g, ""));
+      const [date, ident, amtRaw, cat = "school_fees", method = "Cash", reference = "", description = ""] = cols;
+      const amount = parseAmount(amtRaw);
+      const q = (ident || "").toLowerCase();
+      const stu = students.find(s => (s.regNo || "").toLowerCase() === q || (s.id || "").toLowerCase() === q || `${s.firstName} ${s.lastName}`.toLowerCase() === q);
+      if (!stu) { errors.push(`Line ${idx + 1}: Learner "${ident}" not found.`); return; }
+      if (!amount || amount <= 0) { errors.push(`Line ${idx + 1}: Invalid amount "${amtRaw}".`); return; }
+      rows.push({ date: /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : new Date().toISOString().split("T")[0], student: stu, amount, category: cat, method, reference, description });
+    });
+    _bulkCsvRows = rows;
+    const prev = document.getElementById("bulk-csv-preview"); if (prev) prev.style.display = "block";
+    const errDiv = document.getElementById("bulk-csv-errors");
+    if (errDiv) { errDiv.style.display = errors.length ? "block" : "none"; errDiv.innerHTML = errors.join("<br>"); }
+    _setText("bulk-csv-summary", `${rows.length} valid row(s) totalling ${currency(rows.reduce((s, r) => s + r.amount, 0))}`);
+    const tbody = document.getElementById("bulk-csv-preview-body");
+    if (tbody) {
+      tbody.innerHTML = rows.map((r, i) => `<tr><td>${i + 1}</td><td>${r.date}</td><td>${r.student.firstName} ${r.student.lastName}</td><td>${r.category}</td><td>${currency(r.amount)}</td><td style="color:#059669;font-weight:700">Ready</td></tr>`).join("");
+    }
+    const btn = document.getElementById("bulk-import-confirm-btn");
+    if (btn) btn.style.display = rows.length ? "inline-flex" : "none";
+    _setText("bulk-import-confirm-label", `Import ${rows.length} Payment(s)`);
+  }
+
+  function confirmBulkImport() {
+    if (!_bulkCsvRows.length) return;
+    _bulkCsvRows.forEach(r => {
+      OJSchoolsDB.savePayment({
+        studentId: r.student.id,
+        date: r.date,
+        method: r.method,
+        reference: r.reference,
+        notes: r.description,
+        items: [{ category: r.category, categoryName: r.category, amount: r.amount, description: r.description }]
+      });
+    });
+    const count = _bulkCsvRows.length;
+    _bulkCsvRows = [];
+    closeModal("modal-bulk-payment-import");
+    refreshCurrentTab();
+    if (currentTab !== "dashboard") loadDashboard();
+    showToast(`Imported ${count} payment record(s).`, "success");
+  }
+
+  function exportDatabaseBackup() {
+    const data = OJSchoolsDB.get();
+    const clean = {
+      backupDate: new Date().toISOString(),
+      schoolName: data.config?.schoolName || "OJ SCHOOLS",
+      session: data.config?.currentSession || "2026/2027",
+      config: data.config,
+      students: data.students || [],
+      payments: data.payments || [],
+      expenses: data.expenses || [],
+      stocks: data.stocks || [],
+      stockSales: data.stockSales || [],
+      stockRestocks: data.stockRestocks || [],
+      staff: data.staff || [],
+      salaries: data.salaries || [],
+      staffLoans: data.staffLoans || [],
+      tutorialStudents: data.tutorialStudents || [],
+      tutorialPayments: data.tutorialPayments || []
+    };
+    OJSchoolsReports.triggerDownload(JSON.stringify(clean, null, 2), `OJ_Schools_Backup_${new Date().toISOString().split("T")[0]}.json`);
+    showToast(`Backup downloaded (${clean.students.length} students, ${clean.payments.length} payments).`, "success");
+  }
+
+  function importDatabaseBackup(event) {
+    const file = event?.target?.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = ev => {
+      try {
+        const imported = JSON.parse(ev.target.result);
+        if (!imported || typeof imported !== "object") return showAlert("Invalid backup JSON file.", "error");
+        showConfirm(`Restore backup containing ${(imported.students || []).length} learners and ${(imported.payments || []).length} payments?`, () => {
+          const db = OJSchoolsDB.get();
+          const mergeArr = (key) => {
+            if (!Array.isArray(imported[key])) return;
+            if (!Array.isArray(db[key])) db[key] = [];
+            imported[key].forEach(item => {
+              if (!item || !item.id) return;
+              const idx = db[key].findIndex(x => x.id === item.id);
+              if (idx >= 0) db[key][idx] = { ...db[key][idx], ...item, _pendingUpload: true };
+              else db[key].push({ ...item, _pendingUpload: true });
+            });
+          };
+          ["students", "payments", "expenses", "stocks", "stockSales", "stockRestocks", "staff", "salaries", "staffLoans", "tutorialStudents", "tutorialPayments"].forEach(mergeArr);
+          if (imported.config) db.config = { ...(db.config || {}), ...imported.config };
+          OJSchoolsDB.save(db, false);
+          refreshCurrentTab();
+          loadDashboard();
+          if (window.OJSchoolsFirebase?.syncWithCloud) window.OJSchoolsFirebase.syncWithCloud();
+          showToast("Database restored successfully!", "success");
+        });
+      } catch (err) {
+        showAlert("Could not parse backup file: " + err.message, "error");
+      }
+    };
+    reader.readAsText(file);
+  }
+
+  // ── 5. Staff Loans & Repayment Manager ─────────────────────────────────────
+  let currentLoanStaffId = null;
+
+  function openStaffLoansManager(preSelectedStaffId = null) {
+    const staffList = OJSchoolsDB.getStaff();
+    const sel = document.getElementById("loan-staff-select");
+    if (!sel) { openDisburseLoanModal(preSelectedStaffId); return; }
+    if (!staffList.length) return showAlert("Enrol at least one staff member first.", "warning");
+    sel.innerHTML = `<option value="">-- Choose Staff Member --</option>` + staffList.map(s => `<option value="${s.id}">${s.name} (${s.role || s.section}) [Bal: ${currency(s.loanBalance || 0)}]</option>`).join("");
+    sel.value = (preSelectedStaffId && staffList.some(s => s.id === preSelectedStaffId)) ? preSelectedStaffId : staffList[0].id;
+    currentLoanStaffId = sel.value;
+    onLoanStaffSelect();
+    switchLoanActionTab("repay");
+    openModal("modal-staff-loan");
+  }
+
+  function onLoanStaffSelect() {
+    const sid = document.getElementById("loan-staff-select")?.value;
+    currentLoanStaffId = sid;
+    const today = new Date().toISOString().split("T")[0];
+    _setVal("loan-repay-date", today);
+    _setVal("loan-disb-date", today);
+    if (!sid) return;
+    const staff = OJSchoolsDB.getStaffById(sid);
+    const sum = OJSchoolsDB.getStaffLoanSummary(sid);
+    const loans = OJSchoolsDB.getStaffLoans(sid) || [];
+    _setText("loan-kpi-salary", currency(staff?.baseSalary || 0));
+    _setText("loan-kpi-borrowed", currency(sum.totalDisbursed || 0));
+    _setText("loan-kpi-repaid", currency(sum.totalRepaid || 0));
+    _setText("loan-kpi-balance", currency(staff?.loanBalance || sum.loanBalance || 0));
+    const tbody = document.getElementById("loan-txns-tbody");
+    if (tbody) {
+      tbody.innerHTML = loans.length ? loans.map(l => `<tr>
+        <td>${l.date || "—"}</td>
+        <td><b style="color:${l.type === "repayment" ? "#059669" : "#b91c1c"}">${l.type === "repayment" ? "Repayment" : "Disbursement"}</b></td>
+        <td style="text-align:right;font-weight:700">${currency(l.amount)}</td>
+        <td>${l.method || "Transfer"}</td>
+        <td>${l.notes || "—"}</td>
+      </tr>`).join("") : `<tr><td colspan="5" class="empty-cell">No loan records for this staff member.</td></tr>`;
+    }
+  }
+
+  function switchLoanActionTab(tab) {
+    const r = document.getElementById("loan-repay-form");
+    const d = document.getElementById("loan-disburse-form");
+    if (r) r.style.display = tab === "repay" ? "block" : "none";
+    if (d) d.style.display = tab === "disburse" ? "block" : "none";
+  }
+
+  function saveLoanRepayment() {
+    const staffId = document.getElementById("loan-staff-select")?.value;
+    const amount = parseFloat(document.getElementById("loan-repay-amount")?.value || "0");
+    const date = document.getElementById("loan-repay-date")?.value;
+    const method = document.getElementById("loan-repay-method")?.value || "Cash";
+    const notes = document.getElementById("loan-repay-notes")?.value?.trim() || "";
+    if (!staffId || !amount || amount <= 0 || !date) return showAlert("Select staff, valid amount, and date.", "warning");
+    try {
+      OJSchoolsDB.logStaffLoanRepayment({ staffId, amount, date, method, notes });
+      _setVal("loan-repay-amount", "");
+      _setVal("loan-repay-notes", "");
+      onLoanStaffSelect();
+      loadSalaryTab();
+      showToast(`Loan repayment of ${currency(amount)} recorded.`, "success");
+    } catch (err) { showAlert(err.message, "warning"); }
+  }
+
+  function saveLoanDisbursement() {
+    const staffId = document.getElementById("loan-staff-select")?.value;
+    const amount = parseFloat(document.getElementById("loan-disb-amount")?.value || "0");
+    const date = document.getElementById("loan-disb-date")?.value;
+    const notes = document.getElementById("loan-disb-notes")?.value?.trim() || "";
+    if (!staffId || !amount || amount <= 0 || !date) return showAlert("Select staff, valid amount, and date.", "warning");
+    try {
+      OJSchoolsDB.disburseStaffLoan({ staffId, amount, date, notes, disbursedBy: "Admin" });
+      _setVal("loan-disb-amount", "");
+      _setVal("loan-disb-notes", "");
+      onLoanStaffSelect();
+      loadSalaryTab();
+      showToast(`Loan of ${currency(amount)} disbursed.`, "success");
+    } catch (err) { showAlert(err.message, "error"); }
+  }
+
+  function printCurrentStaffLoanStatement() {
+    const sid = document.getElementById("loan-staff-select")?.value || currentLoanStaffId;
+    if (!sid) return showAlert("Select a staff member first.", "warning");
+    OJSchoolsReports.printStaffLoanStatement(sid);
+  }
+
+  // ── 6. Expense Category Multi-Select Checkbox Dropdown ─────────────────────
+  function toggleExpCatDropdown() {
+    const panel = document.getElementById("exp-cat-panel");
+    if (!panel) return;
+    panel.style.display = panel.style.display === "block" ? "none" : "block";
+  }
+  function _refreshExpCatLabel() {
+    const checked = Array.from(document.querySelectorAll(".exp-cat-cb:checked")).map(c => c.value);
+    _setText("exp-cat-label", checked.length === 0 ? "All Categories" : (checked.length <= 2 ? checked.join(", ") : `${checked.length} categories`));
+  }
+  function expCatAllChange(cb) {
+    document.querySelectorAll(".exp-cat-cb").forEach(x => { x.checked = false; });
+    if (cb) cb.checked = true;
+    _refreshExpCatLabel();
+  }
+  function expCatChange() {
+    const checked = document.querySelectorAll(".exp-cat-cb:checked").length;
+    const allCb = document.getElementById("exp-cat-all");
+    if (allCb) allCb.checked = (checked === 0);
+    _refreshExpCatLabel();
+  }
+  function expCatSelectAll() {
+    document.querySelectorAll(".exp-cat-cb").forEach(x => { x.checked = true; });
+    const allCb = document.getElementById("exp-cat-all"); if (allCb) allCb.checked = false;
+    _refreshExpCatLabel();
+  }
+  function expCatClearAll() { expCatAllChange(document.getElementById("exp-cat-all")); }
+  function getSelectedExpenseCategories() {
+    const checked = Array.from(document.querySelectorAll(".exp-cat-cb:checked")).map(c => c.value);
+    return checked.length === 0 ? "All" : checked;
+  }
+
+  // ── 7. Tutorial & Stakeholders Division Controller ─────────────────────────
+  let currentTutorialSubTab = "learners";
+
+  function loadTutorialTab() {
+    renderTutorialKPIs();
+    if (currentTutorialSubTab === "learners") renderTutorialLearners();
+    else if (currentTutorialSubTab === "matrix") renderTutorialMonthlyMatrix();
+    else renderTutorialPayments();
+  }
+
+  function renderTutorialKPIs() {
+    const sum = OJSchoolsDB.getTutorialSummary ? OJSchoolsDB.getTutorialSummary() : { totalStudents: 0, jss3Count: 0, ss3Count: 0, totalStakeholdersRevenue: 0, monthlyTuitionRevenue: 0, examFeesRevenue: 0, optionalFeesRevenue: 0, totalUnpaidMonthlyDues: 0, owingStudentsCount: 0 };
+    _setText("tut-total-students", sum.totalStudents);
+    _setText("tut-jss3-count", `${sum.jss3Count} JSS 3`);
+    _setText("tut-ss3-count", `${sum.ss3Count} SS 3`);
+    _setText("tut-total-revenue", currency(sum.totalStakeholdersRevenue));
+    _setText("tut-monthly-revenue", currency(sum.monthlyTuitionRevenue));
+    _setText("tut-exam-revenue", currency((sum.examFeesRevenue || 0) + (sum.optionalFeesRevenue || 0)));
+    _setText("tut-unpaid-dues", currency(sum.totalUnpaidMonthlyDues));
+    _setText("tut-owing-count", sum.owingStudentsCount);
+  }
+
+  function switchTutorialSubTab(subTab) {
+    currentTutorialSubTab = subTab;
+    ["learners", "matrix", "payments"].forEach(t => {
+      const btn = document.getElementById(`tut-tab-btn-${t}`);
+      const view = document.getElementById(`tut-subview-${t}`);
+      if (btn) {
+        btn.style.background = t === subTab ? "#0a192f" : "var(--gray-100)";
+        btn.style.color = t === subTab ? "#fff" : "var(--gray-700)";
+      }
+      if (view) view.classList.toggle("hidden", t !== subTab);
+    });
+    if (subTab === "learners") renderTutorialLearners();
+    else if (subTab === "matrix") renderTutorialMonthlyMatrix();
+    else renderTutorialPayments();
+  }
+
+  function renderTutorialLearners() {
+    const tbody = document.getElementById("tut-learners-tbody");
+    if (!tbody) return;
+    const students = OJSchoolsDB.getTutorialStudents({
+      search: document.getElementById("tut-learner-search")?.value || "",
+      class: document.getElementById("tut-filter-class")?.value || "All",
+      status: document.getElementById("tut-filter-status")?.value || "All"
+    });
+    if (!students.length) {
+      tbody.innerHTML = `<tr><td colspan="9" class="empty-cell">No tutorial learners registered yet.</td></tr>`;
+      return;
+    }
+    tbody.innerHTML = students.map(s => {
+      const bal = OJSchoolsDB.getTutorialStudentBalance(s.id);
+      const due = bal?.totalMonthlyDue || 0;
+      return `<tr>
+        <td><b>${s.firstName} ${s.lastName}</b><br><small style="font-family:monospace;color:var(--gray-400)">${s.regNo}</small></td>
+        <td><span class="badge-pill" style="background:#fef3c7;color:#b45309">${s.tutorialClass}</span></td>
+        <td>${currency(s.monthlyFee)}/mo</td>
+        <td style="text-transform:capitalize">${s.startMonth || "october"} 2026</td>
+        <td><b>${(bal?.monthsPaid || []).length}</b>/${(bal?.monthsExpected || []).length} mo</td>
+        <td style="font-weight:800;color:${due > 0 ? "#dc2626" : "#059669"}">${due > 0 ? currency(due) : "Cleared"}</td>
+        <td style="font-weight:700;color:#059669">${currency(bal?.totalPaid || 0)}</td>
+        <td>${s.parentName || s.phone || "—"}<br><small>${s.parentPhone || ""}</small></td>
+        <td style="text-align:right">
+          <button class="btn-icon" title="Record Payment" onclick="OJSchoolsApp.openRecordTutorialPaymentModal('${s.id}')"><i class="fas fa-plus"></i></button>
+          <button class="btn-icon" title="Profile" onclick="OJSchoolsApp.openTutorialProfile('${s.id}')"><i class="fas fa-eye"></i></button>
+          <button class="btn-icon" title="Edit" onclick="OJSchoolsApp.openEnrollTutorialModal('${s.id}')"><i class="fas fa-pen"></i></button>
+          <button class="btn-icon btn-danger" title="Delete" onclick="OJSchoolsApp.deleteTutorialStudent('${s.id}')"><i class="fas fa-trash"></i></button>
+        </td>
+      </tr>`;
+    }).join("");
+  }
+
+  function renderTutorialMonthlyMatrix() {
+    const tbody = document.getElementById("tut-matrix-tbody");
+    if (!tbody) return;
+    const cls = document.getElementById("tut-matrix-class")?.value || "All";
+    const students = OJSchoolsDB.getTutorialStudents(cls === "All" ? {} : { class: cls });
+    const months = OJSchoolsDB.getTutorialMonths ? OJSchoolsDB.getTutorialMonths() : [];
+    if (!students.length) {
+      tbody.innerHTML = `<tr><td colspan="${months.length + 4}" class="empty-cell">No tutorial learners enrolled yet.</td></tr>`;
+      return;
+    }
+    tbody.innerHTML = students.map(s => {
+      const bal = OJSchoolsDB.getTutorialStudentBalance(s.id);
+      const paidIds = new Set(bal?.paidMonthIds || []);
+      const cells = months.map(m => {
+        if (paidIds.has(m.id)) return `<td style="text-align:center"><span style="background:#dcfce7;color:#15803d;padding:2px 6px;border-radius:4px;font-size:10px;font-weight:700">Paid</span></td>`;
+        if (bal?.monthsExpected?.some(em => em.id === m.id)) return `<td style="text-align:center"><button onclick="OJSchoolsApp.openRecordTutorialPaymentModal('${s.id}','${m.id}')" style="background:#fee2e2;color:#b91c1c;border:1px solid #fecaca;padding:2px 6px;border-radius:4px;font-size:10px;font-weight:700;cursor:pointer">Pay</button></td>`;
+        return `<td style="text-align:center;color:var(--gray-300)">—</td>`;
+      }).join("");
+      return `<tr><td><b>${s.firstName} ${s.lastName}</b></td><td>${s.tutorialClass}</td><td>${currency(s.monthlyFee)}</td>${cells}<td style="font-weight:800;color:${(bal?.totalMonthlyDue || 0) > 0 ? "#dc2626" : "#059669"}">${currency(bal?.totalMonthlyDue || 0)}</td></tr>`;
+    }).join("");
+  }
+
+  function renderTutorialPayments() {
+    const tbody = document.getElementById("tut-payments-tbody");
+    if (!tbody) return;
+    const payments = OJSchoolsDB.getTutorialPayments({
+      search: document.getElementById("tut-payment-search")?.value || "",
+      tutorialClass: document.getElementById("tut-pay-filter-class")?.value || "All",
+      category: document.getElementById("tut-pay-filter-category")?.value || "All",
+      month: document.getElementById("tut-pay-filter-month")?.value || "All"
+    });
+    if (!payments.length) {
+      tbody.innerHTML = `<tr><td colspan="10" class="empty-cell">No Stakeholders tutorial payments recorded yet.</td></tr>`;
+      return;
+    }
+    tbody.innerHTML = payments.map(p => `<tr>
+      <td style="font-family:monospace;font-weight:700;color:#0284c7">${p.receiptNo}</td>
+      <td>${p.date}</td>
+      <td><b>${p.studentName}</b></td>
+      <td>${p.tutorialClass}</td>
+      <td>${p.category}</td>
+      <td>${p.categoryName}</td>
+      <td style="font-weight:800;color:#059669">${currency(p.amount)}</td>
+      <td>${p.paymentMethod}</td>
+      <td>${p.reference || "—"}</td>
+      <td style="text-align:right">
+        <button class="btn-icon" onclick="OJSchoolsReports.printTutorialReceipt('${p.id}')" title="Print Receipt"><i class="fas fa-print"></i></button>
+        <button class="btn-icon btn-danger" onclick="OJSchoolsApp.deleteTutorialPayment('${p.id}')" title="Delete"><i class="fas fa-trash"></i></button>
+      </td>
+    </tr>`).join("");
+  }
+
+  function resetTutorialFilters() {
+    _setVal("tut-learner-search", ""); _setVal("tut-filter-class", "All"); _setVal("tut-filter-status", "All");
+    renderTutorialLearners();
+  }
+  function resetTutorialPayFilters() {
+    _setVal("tut-payment-search", ""); _setVal("tut-pay-filter-class", "All"); _setVal("tut-pay-filter-category", "All"); _setVal("tut-pay-filter-month", "All");
+    renderTutorialPayments();
+  }
+
+  function openEnrollTutorialModal(studentId = null) {
+    document.getElementById("form-enroll-tutorial")?.reset();
+    _setVal("tut-edit-student-id", studentId || "");
+    if (studentId) {
+      const s = OJSchoolsDB.getTutorialStudentById(studentId);
+      if (!s) return;
+      _setText("modal-tut-title", "Edit Tutorial Learner");
+      _setVal("tut-first-name", s.firstName || "");
+      _setVal("tut-last-name", s.lastName || "");
+      _setVal("tut-class", s.tutorialClass || "SS 3");
+      _setVal("tut-gender", s.gender || "Male");
+      _setVal("tut-monthly-fee", s.monthlyFee || 15000);
+      _setVal("tut-start-month", s.startMonth || "october");
+      _setVal("tut-phone", s.phone || "");
+      _setVal("tut-school-attended", s.schoolAttended || "");
+      _setVal("tut-parent-name", s.parentName || "");
+      _setVal("tut-parent-phone", s.parentPhone || "");
+      _setVal("tut-notes", s.notes || "");
+    } else {
+      _setText("modal-tut-title", "Enrol Tutorial Student");
+      _setVal("tut-monthly-fee", 15000);
+      _setVal("tut-start-month", "october");
+    }
+    openModal("modal-enroll-tutorial");
+  }
+
+  function onTutorialClassChange(cls) {
+    _setVal("tut-monthly-fee", cls === "SS 3" ? 15000 : 10000);
+  }
+
+  function saveTutorialStudent(e) {
+    if (e) e.preventDefault();
+    const editId = document.getElementById("tut-edit-student-id")?.value;
+    const data = {
+      firstName: document.getElementById("tut-first-name")?.value?.trim() || "",
+      lastName: document.getElementById("tut-last-name")?.value?.trim() || "",
+      tutorialClass: document.getElementById("tut-class")?.value || "SS 3",
+      gender: document.getElementById("tut-gender")?.value || "Male",
+      monthlyFee: Number(document.getElementById("tut-monthly-fee")?.value) || 15000,
+      startMonth: document.getElementById("tut-start-month")?.value || "october",
+      phone: document.getElementById("tut-phone")?.value?.trim() || "",
+      schoolAttended: document.getElementById("tut-school-attended")?.value?.trim() || "",
+      parentName: document.getElementById("tut-parent-name")?.value?.trim() || "",
+      parentPhone: document.getElementById("tut-parent-phone")?.value?.trim() || "",
+      notes: document.getElementById("tut-notes")?.value?.trim() || ""
+    };
+    if (!data.firstName || !data.lastName) return showAlert("First and last name are required.", "warning");
+    if (editId) OJSchoolsDB.updateTutorialStudent(editId, data);
+    else OJSchoolsDB.addTutorialStudent(data);
+    closeModal("modal-enroll-tutorial");
+    loadTutorialTab();
+    loadDashboard();
+    showToast(editId ? "Tutorial learner updated." : "Tutorial learner enrolled.", "success");
+  }
+
+  function deleteTutorialStudent(studentId) {
+    const stu = OJSchoolsDB.getTutorialStudentById(studentId);
+    if (!stu) return;
+    showConfirm(`Delete tutorial learner ${stu.firstName} ${stu.lastName} and all their tutorial payments?`, () => {
+      OJSchoolsDB.deleteTutorialStudent(studentId);
+      loadTutorialTab();
+      loadDashboard();
+      showToast("Tutorial learner deleted.", "success");
+    });
+  }
+
+  function openRecordTutorialPaymentModal(studentId = null, prefillMonth = null) {
+    document.getElementById("form-record-tutorial-payment")?.reset();
+    const sel = document.getElementById("tut-pay-student");
+    const students = OJSchoolsDB.getTutorialStudents();
+    if (sel) {
+      sel.innerHTML = `<option value="">-- Choose Tutorial Learner --</option>` + students.map(s => `<option value="${s.id}" ${s.id === studentId ? "selected" : ""}>${s.firstName} ${s.lastName} (${s.tutorialClass})</option>`).join("");
+    }
+    _setVal("tut-pay-date", new Date().toISOString().split("T")[0]);
+    if (studentId) onTutorialPayStudentSelect(studentId);
+    if (prefillMonth) {
+      _setVal("tut-pay-category", "monthly_tuition");
+      onTutorialPaymentCategoryChange("monthly_tuition");
+      _setVal("tut-pay-month", prefillMonth);
+    } else {
+      onTutorialPaymentCategoryChange(document.getElementById("tut-pay-category")?.value || "monthly_tuition");
+    }
+    openModal("modal-record-tutorial-payment");
+  }
+
+  function onTutorialPayStudentSelect(studentId) {
+    const infoEl = document.getElementById("tut-pay-student-info");
+    const student = OJSchoolsDB.getTutorialStudentById(studentId);
+    if (!student) { if (infoEl) infoEl.style.display = "none"; return; }
+    const bal = OJSchoolsDB.getTutorialStudentBalance(studentId);
+    if (infoEl) {
+      infoEl.style.display = "block";
+      infoEl.textContent = `${student.tutorialClass} • Monthly: ${currency(bal.monthlyFee)} • Due: ${currency(bal.totalMonthlyDue)}`;
+    }
+    if ((document.getElementById("tut-pay-category")?.value || "monthly_tuition") === "monthly_tuition") {
+      _setVal("tut-pay-amount", bal.monthlyFee);
+      if (bal.monthsUnpaid?.length) _setVal("tut-pay-month", bal.monthsUnpaid[0].id);
+    }
+  }
+
+  function onTutorialPaymentCategoryChange(cat) {
+    const mWrap = document.getElementById("tut-pay-month-wrap");
+    const fWrap = document.getElementById("tut-pay-fee-spec-wrap");
+    if (mWrap) mWrap.style.display = cat === "monthly_tuition" ? "" : "none";
+    if (fWrap) fWrap.style.display = cat === "monthly_tuition" ? "none" : "";
+    if (cat !== "monthly_tuition") onTutorialFeeSpecChange(document.getElementById("tut-pay-fee-spec")?.value);
+  }
+
+  function onTutorialFeeSpecChange(spec = "") {
+    const custom = document.getElementById("tut-pay-custom-fee-name");
+    if (custom) custom.style.display = spec.includes("Other") ? "" : "none";
+    if (spec.includes("WAEC")) _setVal("tut-pay-amount", 65000);
+    else if (spec.includes("NECO")) _setVal("tut-pay-amount", 60000);
+    else if (spec.includes("BECE")) _setVal("tut-pay-amount", 25000);
+    else if (spec.includes("Mock")) _setVal("tut-pay-amount", 10000);
+  }
+
+  function saveTutorialPayment(e) {
+    if (e) e.preventDefault();
+    const studentId = document.getElementById("tut-pay-student")?.value;
+    const student = OJSchoolsDB.getTutorialStudentById(studentId);
+    if (!student) return showAlert("Choose a tutorial learner.", "warning");
+    const category = document.getElementById("tut-pay-category")?.value || "monthly_tuition";
+    const amount = Number(document.getElementById("tut-pay-amount")?.value) || 0;
+    if (amount <= 0) return showAlert("Enter a valid payment amount.", "warning");
+    let month = null, monthLabel = null, categoryName = "Monthly Tutorial Fee";
+    if (category === "monthly_tuition") {
+      month = document.getElementById("tut-pay-month")?.value || "october";
+      const mObj = (OJSchoolsDB.getTutorialMonths ? OJSchoolsDB.getTutorialMonths() : []).find(m => m.id === month);
+      monthLabel = mObj ? mObj.label : month;
+      categoryName = `Monthly Tutorial Fee (${monthLabel})`;
+    } else {
+      const spec = document.getElementById("tut-pay-fee-spec")?.value || "Examination Fee";
+      categoryName = spec.includes("Other") ? (document.getElementById("tut-pay-custom-fee-name")?.value?.trim() || "Special Fee") : spec;
+    }
+    const payment = OJSchoolsDB.addTutorialPayment({
+      studentId: student.id,
+      studentName: `${student.firstName} ${student.lastName}`,
+      tutorialClass: student.tutorialClass,
+      category, categoryName, month, monthLabel, amount,
+      paymentMethod: document.getElementById("tut-pay-method")?.value || "Bank Transfer",
+      date: document.getElementById("tut-pay-date")?.value || new Date().toISOString().split("T")[0],
+      reference: document.getElementById("tut-pay-ref")?.value?.trim() || "",
+      notes: document.getElementById("tut-pay-notes")?.value?.trim() || ""
+    });
+    closeModal("modal-record-tutorial-payment");
+    loadTutorialTab();
+    loadDashboard();
+    showToast(`Tutorial payment of ${currency(amount)} recorded.`, "success");
+    if (document.getElementById("tut-pay-print-check")?.checked && payment) {
+      setTimeout(() => OJSchoolsReports.printTutorialReceipt(payment.id), 200);
+    }
+  }
+
+  function deleteTutorialPayment(paymentId) {
+    const p = OJSchoolsDB.getTutorialPaymentById(paymentId);
+    if (!p) return;
+    showConfirm(`Delete tutorial payment ${p.receiptNo} (${currency(p.amount)})?`, () => {
+      OJSchoolsDB.deleteTutorialPayment(paymentId);
+      loadTutorialTab();
+      loadDashboard();
+      showToast("Tutorial payment deleted.", "success");
+    });
+  }
+
+  function openTutorialProfile(studentId) {
+    const s = OJSchoolsDB.getTutorialStudentById(studentId);
+    if (!s) return;
+    const bal = OJSchoolsDB.getTutorialStudentBalance(s.id);
+    _setText("tut-prof-name", `${s.firstName} ${s.lastName}`);
+    _setText("tut-prof-class", `${s.tutorialClass} • Reg: ${s.regNo}`);
+    const body = document.getElementById("tut-prof-body");
+    if (body) {
+      const payments = OJSchoolsDB.getTutorialPayments({ studentId: s.id }) || [];
+      body.innerHTML = `
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:14px">
+          <div style="background:#f8fafc;border:1px solid #e2e8f0;padding:10px;border-radius:8px"><small>Monthly Fee</small><div style="font-weight:800">${currency(bal.monthlyFee)}</div></div>
+          <div style="background:#f8fafc;border:1px solid #e2e8f0;padding:10px;border-radius:8px"><small>Paid Months</small><div style="font-weight:800;color:#059669">${(bal.monthsPaid || []).length} / ${(bal.monthsExpected || []).length}</div></div>
+          <div style="background:#f8fafc;border:1px solid #e2e8f0;padding:10px;border-radius:8px"><small>Total Paid</small><div style="font-weight:800;color:#059669">${currency(bal.totalPaid)}</div></div>
+          <div style="background:#f8fafc;border:1px solid #e2e8f0;padding:10px;border-radius:8px"><small>Monthly Due</small><div style="font-weight:800;color:${bal.totalMonthlyDue > 0 ? "#dc2626" : "#059669"}">${currency(bal.totalMonthlyDue)}</div></div>
+        </div>
+        <div style="display:flex;gap:8px;margin-bottom:12px">
+          <button class="btn-primary btn-sm btn-emerald" onclick="OJSchoolsApp.closeModal('modal-tutorial-profile');OJSchoolsApp.openRecordTutorialPaymentModal('${s.id}')">Record Payment</button>
+          <button class="btn-secondary btn-sm" onclick="OJSchoolsReports.printTutorialStudentStatement('${s.id}')">Print Statement</button>
+        </div>
+        <div class="table-wrap"><table><thead><tr><th>Receipt</th><th>Date</th><th>Purpose</th><th style="text-align:right">Amount</th></tr></thead>
+        <tbody>${payments.length ? payments.map(p => `<tr><td>${p.receiptNo}</td><td>${p.date}</td><td>${p.categoryName}</td><td style="text-align:right;font-weight:700">${currency(p.amount)}</td></tr>`).join("") : `<tr><td colspan="4" class="empty-cell">No payments yet.</td></tr>`}</tbody></table></div>`;
+    }
+    openModal("modal-tutorial-profile");
+  }
+
+  function openStakeholdersModal() {
+    const body = document.getElementById("stakeholders-breakdown-body");
+    if (!body) return;
+    const sum = OJSchoolsDB.getTutorialSummary();
+    const regSum = OJSchoolsDB.getFinancialSummary();
+    body.innerHTML = `
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-bottom:16px">
+        <div style="background:#fffbeb;border:1px solid #fde68a;padding:12px;border-radius:8px"><small>Stakeholders Total</small><div style="font-size:18px;font-weight:900;color:#b45309">${currency(sum.totalStakeholdersRevenue)}</div></div>
+        <div style="background:#f0fdf4;border:1px solid #bbf7d0;padding:12px;border-radius:8px"><small>Main School Revenue</small><div style="font-size:18px;font-weight:900;color:#059669">${currency(regSum.totalIncome || 0)}</div></div>
+        <div style="background:#eff6ff;border:1px solid #bfdbfe;padding:12px;border-radius:8px"><small>Consolidated Revenue</small><div style="font-size:18px;font-weight:900;color:#0284c7">${currency((regSum.totalIncome || 0) + sum.totalStakeholdersRevenue)}</div></div>
+      </div>
+      <div style="font-size:13px;line-height:1.8;margin-bottom:14px">
+        <b>JSS 3 (BECE) Revenue:</b> ${currency(sum.jss3Revenue)} (${sum.jss3Count} candidates)<br>
+        <b>SS 3 (WAEC) Revenue:</b> ${currency(sum.ss3Revenue)} (${sum.ss3Count} candidates)<br>
+        <b>Monthly Tuition Collected:</b> ${currency(sum.monthlyTuitionRevenue)} &bull; <b>Exam &amp; Optional Fees:</b> ${currency(sum.examFeesRevenue + sum.optionalFeesRevenue)}
+      </div>
+      <button class="btn-primary" onclick="OJSchoolsReports.printStakeholdersRevenueReport()"><i class="fas fa-print"></i> Print Stakeholders Revenue Report</button>`;
+    openModal("modal-stakeholders-breakdown");
+  }
 
 return {
     init,
@@ -2866,9 +4083,18 @@ return {
     loadOverview,
     loadLearners,
     loadClassHub,
+    openClassDetail,
     loadClearance,
+    onClearanceSectionChange,
+    updateClearanceSelectionCount,
+    toggleSelectAllClearance,
+    selectClearedOnly,
+    selectPendingOnly,
+    printSelectedClearancePasses,
+    printSelectedFeeReminders,
     loadPayments,
     loadExpenses,
+    loadReports,
     loadDebtors,
     loadAuditLogs,
     loadSettings,
@@ -2886,10 +4112,14 @@ return {
     updateFilterClassOptions,
     populateClassDropdowns,
     openEnrollModal,
+    openEditStudentModal,
+    handleEditStudentSubmit,
     onEnrollClassChange,
     saveEnrollment,
     deleteStudent,
     openAddPaymentModal,
+    openEditPaymentModal,
+    handleEditPaymentSubmit,
     onPaymentStudentChange,
     loadClassDefaultItems,
     addPaymentItemRow,
@@ -2900,7 +4130,12 @@ return {
     deletePayment,
     openExpenseModal,
     openAddExpenseModal: openExpenseModal,
+    addExpenseItemRow,
+    removeExpenseItemRow,
+    updateExpenseItemsTotal,
     saveExpense,
+    openEditExpenseModal,
+    handleEditExpenseSubmit,
     deleteExpense,
     openStudentProfile,
     toggleClearance,
@@ -2910,12 +4145,12 @@ return {
     openMobileSidebar,
     closeMobileSidebar,
     toggleMobileSidebar,
+    toggleSidebar: toggleMobileSidebar,
     parseAmount,
     formatAmount,
     currency,
     openModal,
     closeModal,
-    // ── BursarIQ additions ──
     loadSalaryTab,
     openAddStaffModal,
     openEditStaffModal,
@@ -2927,8 +4162,15 @@ return {
     saveSalaryPayment,
     deleteSalaryPayment,
     printSalaryReport,
-    openDisburseLoanModal,
+    openDisburseLoanModal: openStaffLoansManager,
+    openStaffLoansManager,
+    openStaffLoanModal: openStaffLoansManager,
+    onLoanStaffSelect,
+    switchLoanActionTab,
+    saveLoanRepayment,
+    saveLoanDisbursement,
     saveStaffLoanDisbursement,
+    printCurrentStaffLoanStatement,
     resetSalaryFilters,
     loadStocksTab,
     openAddStockModal,
@@ -2940,7 +4182,51 @@ return {
     openRestockModal,
     handleRestockSubmit,
     confirmDeleteStock,
-    _updateSellTotal
+    _updateSellTotal,
+    toggleExpCatDropdown,
+    expCatAllChange,
+    expCatChange,
+    expCatSelectAll,
+    expCatClearAll,
+    getSelectedExpenseCategories,
+    onClsReportSectionChange,
+    onFeeNoticeTargetChange,
+    onFeeNoticeSectionChange,
+    onFeeNoticeClassChange,
+    addAdditionalFeeRow,
+    removeAdditionalFeeRow,
+    updateAdditionalFeesSummary,
+    renderFeeNoticeRoster,
+    onRosterFeeInput,
+    applyBatchNextTermFee,
+    printSingleStudentBill,
+    generateFeeNotices,
+    openBulkPaymentImport,
+    downloadPaymentCsvTemplate,
+    loadBulkCsvFile,
+    parseBulkCsv,
+    confirmBulkImport,
+    exportDatabaseBackup,
+    importDatabaseBackup,
+    loadTutorialTab,
+    switchTutorialSubTab,
+    renderTutorialLearners,
+    renderTutorialMonthlyMatrix,
+    renderTutorialPayments,
+    resetTutorialFilters,
+    resetTutorialPayFilters,
+    openEnrollTutorialModal,
+    onTutorialClassChange,
+    saveTutorialStudent,
+    deleteTutorialStudent,
+    openRecordTutorialPaymentModal,
+    onTutorialPayStudentSelect,
+    onTutorialPaymentCategoryChange,
+    onTutorialFeeSpecChange,
+    saveTutorialPayment,
+    deleteTutorialPayment,
+    openTutorialProfile,
+    openStakeholdersModal
   };
 })();
 
