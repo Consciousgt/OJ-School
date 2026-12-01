@@ -1560,17 +1560,20 @@ const OJSchoolsApp = (() => {
       const saved = OJSchoolsDB.savePayment(paymentData);
       closeModal("modal-payment");
 
-      showToast(`Payment of ${currency(totalAmount)} recorded! Receipt: ${saved.receiptNumber}`, "success", 5000);
-      loadPayments();
-      loadDashboard();
-      if (currentTab === "debtors") loadDebtors();
+      // Refresh visible tab and dashboard immediately without waiting on cloud sync
+      refreshCurrentTab();
+      if (currentTab !== "dashboard") loadDashboard();
+      if (currentTab !== "payments") loadPayments();
 
-      // Offer to print receipt immediately
+      showToast(`Payment of ${currency(totalAmount)} recorded! Receipt: ${saved.receiptNumber}`, "success", 5000);
+
+      // Offer to print receipt immediately (non-blocking in-app confirm dialog)
       setTimeout(() => {
-        if (confirm(`Payment recorded successfully!\nReceipt No: ${saved.receiptNumber}\n\nDo you want to print the receipt now?`)) {
-          printReceipt(saved.id);
-        }
-      }, 300);
+        showConfirmModal(
+          `<strong>Payment Recorded!</strong><br>Receipt No: <span style="font-family:monospace;font-weight:800">${saved.receiptNumber}</span><br><br>Would you like to print or view the receipt now?`,
+          () => printReceipt(saved.id)
+        );
+      }, 120);
 
     } catch (err) {
       showToast(err.message || "Failed to record payment.", "error");
@@ -1603,9 +1606,10 @@ const OJSchoolsApp = (() => {
 
     OJSchoolsDB.saveExpense({ title, amount, account, period, method, date, notes });
     closeModal("modal-expense");
+    refreshCurrentTab();
+    if (currentTab !== "dashboard") loadDashboard();
+    if (currentTab !== "expenses") loadExpenses();
     showToast(`Expense "${title}" (${currency(amount)}) logged.`, "success");
-    loadExpenses();
-    loadDashboard();
   }
 
   // ─────────────────────────────────────────────────────────────────────────────

@@ -825,9 +825,12 @@ const OJSchoolsFirebase = {
               if (idx === -1) {
                 localDb[colName].unshift(data);
                 changed = true;
-              } else if (!localDb[colName][idx]._pendingUpload && JSON.stringify(localDb[colName][idx]) !== JSON.stringify(data)) {
-                localDb[colName][idx] = { ...localDb[colName][idx], ...data };
-                changed = true;
+              } else if (!localDb[colName][idx]._pendingUpload) {
+                const merged = { ...localDb[colName][idx], ...data };
+                if (JSON.stringify(localDb[colName][idx]) !== JSON.stringify(merged)) {
+                  localDb[colName][idx] = merged;
+                  changed = true;
+                }
               }
             } else if (change.type === "removed") {
               const localRec = localDb[colName].find(r => r.id === data.id);

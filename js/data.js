@@ -463,12 +463,14 @@ class OJSchoolsDB {
     this.recalculateAllStudentBalances(data);
     this.save(data, false);
 
-    // Direct Firestore Cloud Sync
-    const fb = (typeof window !== "undefined") ? (window.OJSchoolsFirebase || window.RichVineFirebase) : null;
-    if (fb) {
-      if (typeof fb.saveStudent === "function") fb.saveStudent(savedStudent);
-      if (typeof fb.saveLog === "function") fb.saveLog(log);
-    }
+    // Non-blocking background Firestore Cloud Sync (UI reflects immediately)
+    setTimeout(() => {
+      const fb = (typeof window !== "undefined") ? (window.OJSchoolsFirebase || window.RichVineFirebase) : null;
+      if (fb) {
+        if (typeof fb.saveStudent === "function") fb.saveStudent(savedStudent);
+        if (typeof fb.saveLog === "function") fb.saveLog(log);
+      }
+    }, 0);
     return savedStudent;
   }
 
@@ -640,13 +642,15 @@ class OJSchoolsDB {
 
     this.save(data, false);
 
-    // Direct Firestore Cloud Backend Persistence
-    const fb = (typeof window !== "undefined") ? (window.OJSchoolsFirebase || window.RichVineFirebase) : null;
-    if (fb) {
-      if (typeof fb.savePayment === "function") fb.savePayment(paymentData);
-      if (updatedStudent && typeof fb.saveStudent === "function") fb.saveStudent(updatedStudent);
-      if (typeof fb.saveLog === "function") fb.saveLog(log);
-    }
+    // Non-blocking background Firestore Cloud Persistence (Admin sees immediately)
+    setTimeout(() => {
+      const fb = (typeof window !== "undefined") ? (window.OJSchoolsFirebase || window.RichVineFirebase) : null;
+      if (fb) {
+        if (typeof fb.savePayment === "function") fb.savePayment(paymentData);
+        if (updatedStudent && typeof fb.saveStudent === "function") fb.saveStudent(updatedStudent);
+        if (typeof fb.saveLog === "function") fb.saveLog(log);
+      }
+    }, 0);
     return paymentData;
   }
 
@@ -728,11 +732,13 @@ class OJSchoolsDB {
 
     this.save(data, false);
 
-    const fb = (typeof window !== "undefined") ? (window.OJSchoolsFirebase || window.RichVineFirebase) : null;
-    if (fb) {
-      if (typeof fb.saveExpense === "function") fb.saveExpense(savedExp);
-      if (typeof fb.saveLog === "function") fb.saveLog(log);
-    }
+    setTimeout(() => {
+      const fb = (typeof window !== "undefined") ? (window.OJSchoolsFirebase || window.RichVineFirebase) : null;
+      if (fb) {
+        if (typeof fb.saveExpense === "function") fb.saveExpense(savedExp);
+        if (typeof fb.saveLog === "function") fb.saveLog(log);
+      }
+    }, 0);
     return savedExp;
   }
 
@@ -777,11 +783,13 @@ class OJSchoolsDB {
     if (!data.auditLogs) data.auditLogs = [];
     data.auditLogs.unshift(log);
     this.save(data, false);
-    const fb = (typeof window !== "undefined") ? (window.OJSchoolsFirebase || window.RichVineFirebase) : null;
-    if (fb) {
-      if (typeof fb.saveStudent === "function") fb.saveStudent(stu);
-      if (typeof fb.saveLog === "function") fb.saveLog(log);
-    }
+    setTimeout(() => {
+      const fb = (typeof window !== "undefined") ? (window.OJSchoolsFirebase || window.RichVineFirebase) : null;
+      if (fb) {
+        if (typeof fb.saveStudent === "function") fb.saveStudent(stu);
+        if (typeof fb.saveLog === "function") fb.saveLog(log);
+      }
+    }, 0);
     return stu;
   }
 
@@ -993,16 +1001,22 @@ class OJSchoolsDB {
   static recalculateAllStudentBalances(db) {
     if (!db || !Array.isArray(db.students)) return;
     const payments = Array.isArray(db.payments) ? db.payments : [];
-    db.students.forEach(s => {
-      const stuPayments = payments.filter(p => p.studentId === s.id);
-      const totalPaid = stuPayments.reduce((sum, p) => sum + (Number(p.amount) || 0), 0);
+    const totalsByStudent = new Map();
+    for (let i = 0; i < payments.length; i++) {
+      const p = payments[i];
+      if (!p || !p.studentId) continue;
+      totalsByStudent.set(p.studentId, (totalsByStudent.get(p.studentId) || 0) + (Number(p.amount) || 0));
+    }
+    for (let i = 0; i < db.students.length; i++) {
+      const s = db.students[i];
+      const totalPaid = totalsByStudent.get(s.id) || 0;
       const termFee = Number(s.termFee) || 0;
       const arrears = Number(s.arrears) || 0;
       const totalExpected = termFee + arrears;
       s.totalPaid = totalPaid;
       s.balance = Math.max(0, totalExpected - totalPaid);
       s.clearanceStatus = (s.balance === 0 && totalExpected > 0) ? "Cleared" : "Pending";
-    });
+    }
   }
 
   // ── Staff Registry & Salary Payroll ──
