@@ -83,6 +83,27 @@ const OJSchoolsFirebase = {
     }, 250);
   },
 
+  async _ensureAuth() {
+    if (!auth) return false;
+    if (auth.currentUser) return true;
+    try {
+      await signInAnonymously(auth);
+      return !!auth.currentUser;
+    } catch (e) {
+      return false;
+    }
+  },
+
+  _pickFields(obj, allowedKeys) {
+    const out = {};
+    for (const k of allowedKeys) {
+      if (obj[k] !== undefined && obj[k] !== null) {
+        out[k] = obj[k];
+      }
+    }
+    return out;
+  },
+
   _sanitize(obj, colName = "") {
     if (!obj || typeof obj !== "object") return obj;
     const clean = {};
@@ -104,30 +125,74 @@ const OJSchoolsFirebase = {
     }
 
     if (colName === "students") {
-      clean.status          = clean.status || "Active";
-      clean.clearanceStatus = clean.clearanceStatus || "Pending";
-      clean.termFee         = Number(clean.termFee) || 0;
-      clean.arrears         = Number(clean.arrears) || 0;
-      if (!clean.section && typeof window.getSectionByClass === "function" && clean.currentClass) {
-        const sec = window.getSectionByClass(clean.currentClass);
-        clean.section = sec ? sec.id : "primary";
+      clean.regNo           = String(clean.regNo || clean.id || "OJS-REG").slice(0, 30);
+      clean.firstName       = String(clean.firstName || "Student").slice(0, 50);
+      clean.lastName        = String(clean.lastName || "Learner").slice(0, 50);
+      clean.currentClass    = String(clean.currentClass || "Creche").slice(0, 30);
+      clean.status          = ["Active", "Suspended", "Withdrawn", "Graduated"].includes(clean.status) ? clean.status : "Active";
+      clean.clearanceStatus = ["Cleared", "Pending"].includes(clean.clearanceStatus) ? clean.clearanceStatus : "Pending";
+      clean.termFee         = Math.max(0, Number(clean.termFee) || 0);
+      clean.arrears         = Math.max(0, Number(clean.arrears) || 0);
+      if (!["primary", "junior", "senior", "tutorial"].includes(clean.section)) {
+        const sec = (typeof window.getSectionByClass === "function" && clean.currentClass) ? window.getSectionByClass(clean.currentClass) : null;
+        clean.section = (sec && ["primary", "junior", "senior", "tutorial"].includes(sec.id)) ? sec.id : "primary";
       }
       if (!clean.enrolledDate) clean.enrolledDate = new Date().toISOString().split("T")[0];
+      if (clean.parentEmail && !/^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test(clean.parentEmail)) {
+        delete clean.parentEmail;
+      }
+      return this._pickFields(clean, [
+        "id", "regNo", "firstName", "lastName", "currentClass", "section",
+        "termFee", "arrears", "enrolledDate", "status", "clearanceStatus",
+        "parentName", "parentPhone", "parentEmail", "address", "gender",
+        "dob", "academicSession", "passportUrl", "createdAt", "updatedAt"
+      ]);
     } else if (colName === "payments") {
-      clean.amount        = Number(clean.amount) || 0;
-      clean.method        = clean.method || "Cash";
-      clean.recordedBy    = clean.recordedBy || "Bursar";
+      clean.amount        = Math.max(0.01, Number(clean.amount) || 0);
+      clean.method        = String(clean.method || "Cash").slice(0, 30);
+      clean.recordedBy    = String(clean.recordedBy || "Bursar").slice(0, 100);
       clean.date          = clean.date || new Date().toISOString().split("T")[0];
-      clean.receiptNumber = clean.receiptNumber || clean.receiptNo || ("REC-" + Date.now());
-      if (clean.receiptNo && !clean.receiptNumber) clean.receiptNumber = clean.receiptNo;
-      if (clean.receiptNumber && !clean.receiptNo) clean.receiptNo = clean.receiptNumber;
+      clean.receiptNumber = String(clean.receiptNumber || clean.receiptNo || ("OJS-" + Date.now())).slice(0, 50);
+      clean.receiptNo     = String(clean.receiptNo || clean.receiptNumber).slice(0, 50);
+      clean.studentId     = String(clean.studentId || "UNKNOWN").slice(0, 50);
+      clean.studentName   = String(clean.studentName || "Learner").slice(0, 100);
+      if (!["primary", "junior", "senior", "tutorial"].includes(clean.section)) {
+        const sec = (typeof window.getSectionByClass === "function" && clean.studentClass) ? window.getSectionByClass(clean.studentClass) : null;
+        clean.section = (sec && ["primary", "junior", "senior", "tutorial"].includes(sec.id)) ? sec.id : "primary";
+      }
+      if (clean.notes !== undefined) clean.notes = String(clean.notes).slice(0, 500);
+      if (clean.description !== undefined) clean.description = String(clean.description).slice(0, 500);
+      if (clean.category !== undefined) clean.category = String(clean.category).slice(0, 50);
+      if (clean.categoryName !== undefined) clean.categoryName = String(clean.categoryName).slice(0, 150);
+      return this._pickFields(clean, [
+        "id", "receiptNumber", "receiptNo", "studentId", "studentName", "studentClass",
+        "studentRegNo", "section", "amount", "arrearsDeducted", "termFeePaid",
+        "otherFeesPaid", "method", "date", "category", "categoryName", "recordedBy", "notes",
+        "academicSession", "term", "items", "description", "createdAt", "updatedAt", "timestamp"
+      ]);
     } else if (colName === "expenses") {
-      clean.amount     = Number(clean.amount) || 0;
-      clean.period     = clean.period || "monthly";
-      clean.section    = clean.section || clean.account || "general";
-      clean.category   = clean.category || clean.title || "General";
-      clean.recordedBy = clean.recordedBy || "Bursar";
+      clean.title      = String(clean.title || clean.description || clean.category || "Expense").slice(0, 100);
+      clean.amount     = Math.max(0.01, Number(clean.amount) || 0);
+      clean.period     = ["daily", "weekly", "monthly", "termly", "session", "one_time"].includes(clean.period) ? clean.period : "monthly";
+      const rawSec     = clean.section || clean.account || "general";
+      clean.section    = ["general", "primary", "junior", "senior", "tutorial"].includes(rawSec) ? rawSec : "general";
+      clean.category   = String(clean.category || clean.title || "General").slice(0, 50);
+      clean.recordedBy = String(clean.recordedBy || "Bursar").slice(0, 100);
       clean.date       = clean.date || new Date().toISOString().split("T")[0];
+      return this._pickFields(clean, [
+        "id", "title", "description", "amount", "category", "period",
+        "section", "date", "recordedBy", "approvedBy", "receiptUrl",
+        "status", "academicSession", "term", "createdAt", "updatedAt"
+      ]);
+    } else if (colName === "auditLogs") {
+      clean.action      = String(clean.action || "GENERAL_ACTION").slice(0, 50);
+      clean.entity      = String(clean.entity || "system").slice(0, 50);
+      clean.performedBy = String(clean.performedBy || clean.user || "Admin").slice(0, 100);
+      clean.timestamp   = String(clean.timestamp || Date.now()).slice(0, 50);
+      if (typeof clean.details === "string") clean.details = clean.details.slice(0, 1000);
+      return this._pickFields(clean, [
+        "id", "action", "entity", "entityId", "performedBy", "timestamp", "details", "metadata", "createdAt"
+      ]);
     } else if (colName === "staff") {
       clean.name       = clean.name || "Staff Member";
       clean.section    = clean.section || "general";
@@ -270,21 +335,21 @@ const OJSchoolsFirebase = {
   // ── Two-Way Cloud Synchronization with Free-Tier Spark Shield ─────────────
   async syncWithCloud(force = false) {
     if (this._syncing || !db) return;
+    await this._ensureAuth();
     const now = Date.now();
     const lastSync = Number(localStorage.getItem("ojschools_last_cloud_sync") || 0);
+
+    // ALWAYS flush pending offline writes/deletes first regardless of scan throttling
+    try {
+      await this._flushPendingOfflineChanges();
+    } catch (flushErr) {
+      console.warn("[OJ Firebase] Pending flush notice:", flushErr.message);
+    }
 
     // Free Spark Plan Quota Shield:
     // If realtime listener is already active, avoid redundant full getDocs scans
     if (!force && this._realtimeActive) {
-      this._syncing = true;
-      try {
-        await this._flushPendingOfflineChanges();
-        this._setSyncStatus("synced", "Cloud Synced");
-      } catch (err) {
-        console.warn("[OJ Firebase] Offline flush note:", err.message);
-      } finally {
-        this._syncing = false;
-      }
+      this._setSyncStatus("synced", "Cloud Synced");
       return;
     }
 
@@ -478,17 +543,33 @@ const OJSchoolsFirebase = {
     return this.syncWithCloud(true);
   },
 
+  _markUploadState(colName, id, pending) {
+    const dbRef = window.OJSchoolsDB || window.RichVineDB;
+    if (!dbRef || !id) return;
+    const localDb = dbRef.get();
+    const list = Array.isArray(localDb && localDb[colName]) ? localDb[colName] : null;
+    if (!list) return;
+    const item = list.find(x => x && x.id === id);
+    if (!item) return;
+    if (pending) item._pendingUpload = true;
+    else delete item._pendingUpload;
+    dbRef.save(localDb, false);
+  },
+
   // ── Individual Entity Operations (Zero Over-Write, Minimal Quota Cost) ──────
   async saveStudent(student) {
     if (!student || !student.id || !db) return;
     try {
+      await this._ensureAuth();
       const clean = this._sanitize(student, "students");
       clean.updatedAt = new Date().toISOString();
       await setDoc(doc(db, "students", student.id), clean, { merge: true });
+      this._markUploadState("students", student.id, false);
       this._setSyncStatus("synced", "Cloud Synced");
       console.info("[OJ Firebase] Student synced to cloud:", student.id);
     } catch (e) {
-      console.warn("[OJ Firebase] saveStudent failed:", e.message);
+      console.warn("[OJ Firebase] saveStudent failed:", e.code || "", e.message);
+      this._markUploadState("students", student.id, true);
       this._setSyncStatus("error", "Sync Pending");
     }
   },
@@ -496,6 +577,7 @@ const OJSchoolsFirebase = {
   async deleteStudent(id) {
     if (!id || !db) return;
     try {
+      await this._ensureAuth();
       await deleteDoc(doc(db, "students", id));
       await this.recordCloudDeletion("students", id);
       console.info("[OJ Firebase] Student permanently deleted from cloud backend:", id);
@@ -512,12 +594,15 @@ const OJSchoolsFirebase = {
   async savePayment(payment) {
     if (!payment || !payment.id || !db) return;
     try {
+      await this._ensureAuth();
       const clean = this._sanitize(payment, "payments");
       await setDoc(doc(db, "payments", payment.id), clean, { merge: true });
+      this._markUploadState("payments", payment.id, false);
       this._setSyncStatus("synced", "Cloud Synced");
       console.info("[OJ Firebase] Payment synced to cloud:", payment.id);
     } catch (e) {
-      console.warn("[OJ Firebase] savePayment failed:", e.message);
+      console.warn("[OJ Firebase] savePayment failed:", e.code || "", e.message);
+      this._markUploadState("payments", payment.id, true);
       this._setSyncStatus("error", "Sync Pending");
     }
   },
@@ -525,6 +610,7 @@ const OJSchoolsFirebase = {
   async deletePayment(id) {
     if (!id || !db) return;
     try {
+      await this._ensureAuth();
       await deleteDoc(doc(db, "payments", id));
       await this.recordCloudDeletion("payments", id);
       console.info("[OJ Firebase] Payment permanently deleted from cloud backend:", id);
@@ -541,12 +627,15 @@ const OJSchoolsFirebase = {
   async saveExpense(expense) {
     if (!expense || !expense.id || !db) return;
     try {
+      await this._ensureAuth();
       const clean = this._sanitize(expense, "expenses");
       await setDoc(doc(db, "expenses", expense.id), clean, { merge: true });
+      this._markUploadState("expenses", expense.id, false);
       this._setSyncStatus("synced", "Cloud Synced");
       console.info("[OJ Firebase] Expense synced to cloud:", expense.id);
     } catch (e) {
-      console.warn("[OJ Firebase] saveExpense failed:", e.message);
+      console.warn("[OJ Firebase] saveExpense failed:", e.code || "", e.message);
+      this._markUploadState("expenses", expense.id, true);
       this._setSyncStatus("error", "Sync Pending");
     }
   },
@@ -736,13 +825,16 @@ const OJSchoolsFirebase = {
               if (idx === -1) {
                 localDb[colName].unshift(data);
                 changed = true;
-              } else if (JSON.stringify(localDb[colName][idx]) !== JSON.stringify(data)) {
+              } else if (!localDb[colName][idx]._pendingUpload && JSON.stringify(localDb[colName][idx]) !== JSON.stringify(data)) {
                 localDb[colName][idx] = { ...localDb[colName][idx], ...data };
                 changed = true;
               }
             } else if (change.type === "removed") {
-              localDb[colName] = localDb[colName].filter(r => r.id !== data.id);
-              changed = true;
+              const localRec = localDb[colName].find(r => r.id === data.id);
+              if (!localRec || !localRec._pendingUpload) {
+                localDb[colName] = localDb[colName].filter(r => r.id !== data.id);
+                changed = true;
+              }
             }
           });
 
@@ -775,6 +867,11 @@ if (typeof window !== "undefined") {
 
 // Auto-initialize on dashboard load
 if (typeof window !== "undefined") {
+  window.addEventListener("online", () => {
+    if (window.OJSchoolsFirebase && window.OJSchoolsFirebase._flushPendingOfflineChanges) {
+      window.OJSchoolsFirebase._flushPendingOfflineChanges();
+    }
+  });
   const path = window.location.pathname.toLowerCase();
   if (path.includes("dashboard.html")) {
     setTimeout(() => {

@@ -419,6 +419,8 @@ class OJSchoolsDB {
 
     studentData.termFee = Number(studentData.termFee) || 0;
     studentData.arrears = Number(studentData.arrears) || 0;
+    studentData.updatedAt = new Date().toISOString();
+    studentData._pendingUpload = true;
     if (!studentData.status)          studentData.status          = "Active";
     if (!studentData.clearanceStatus) studentData.clearanceStatus = "Pending";
     if (!studentData.enrolledDate)    studentData.enrolledDate    = new Date().toISOString().split("T")[0];
@@ -429,32 +431,45 @@ class OJSchoolsDB {
 
     let action = "ENROLL_STUDENT";
     let details = "";
+    let savedStudent = null;
     if (idx >= 0) {
       data.students[idx] = { ...data.students[idx], ...studentData };
+      savedStudent = data.students[idx];
       action = "UPDATE_STUDENT";
-      details = `Updated ${studentData.firstName} ${studentData.lastName} (${studentData.regNo})`;
+      details = `Updated ${savedStudent.firstName} ${savedStudent.lastName} (${savedStudent.regNo})`;
     } else {
       if (!studentData.id) studentData.id = "STU-" + Date.now().toString(36).toUpperCase() + Math.random().toString(36).substring(2,6).toUpperCase();
+      if (!studentData.createdAt) studentData.createdAt = new Date().toISOString();
       data.students.unshift(studentData);
-      details = `Enrolled ${studentData.firstName} ${studentData.lastName} into ${studentData.currentClass}`;
+      savedStudent = studentData;
+      details = `Enrolled ${savedStudent.firstName} ${savedStudent.lastName} into ${savedStudent.currentClass}`;
     }
 
     if (!data.auditLogs) data.auditLogs = [];
-    data.auditLogs.unshift({
+    const log = {
       id:          "LOG-" + Date.now().toString(36).toUpperCase() + Math.random().toString(36).substring(2,5).toUpperCase(),
       timestamp:   Date.now(),
       date:        new Date().toLocaleString("en-GB"),
       action,
       entity:      "students",
-      entityId:    studentData.id,
+      entityId:    savedStudent.id,
       performedBy: "Admin",
       user:        "Admin",
       details
-    });
+    };
+    data.auditLogs.unshift(log);
     if (data.auditLogs.length > 500) data.auditLogs.pop();
 
-    this.save(data);
-    return studentData;
+    this.recalculateAllStudentBalances(data);
+    this.save(data, false);
+
+    // Direct Firestore Cloud Sync
+    const fb = (typeof window !== "undefined") ? (window.OJSchoolsFirebase || window.RichVineFirebase) : null;
+    if (fb) {
+      if (typeof fb.saveStudent === "function") fb.saveStudent(savedStudent);
+      if (typeof fb.saveLog === "function") fb.saveLog(log);
+    }
+    return savedStudent;
   }
 
   static deleteStudent(studentId) {
@@ -590,20 +605,48 @@ class OJSchoolsDB {
 
     if (!paymentData.id)            paymentData.id            = "PAY-" + Date.now().toString(36).toUpperCase() + Math.random().toString(36).substring(2,5).toUpperCase();
     if (!paymentData.receiptNumber) paymentData.receiptNumber = "OJS-" + new Date().getFullYear() + "-" + Math.floor(100000 + Math.random() * 900000);
+    if (!paymentData.receiptNo)     paymentData.receiptNo     = paymentData.receiptNumber;
     if (!paymentData.date)          paymentData.date          = new Date().toISOString().split("T")[0];
+    if (!paymentData.timestamp)     paymentData.timestamp     = Date.now();
+    if (!paymentData.createdAt)     paymentData.createdAt     = new Date().toISOString();
+    paymentData.updatedAt       = new Date().toISOString();
+    paymentData.academicSession = paymentData.academicSession || (data.config && data.config.currentSession) || "2026/2027";
+    paymentData.term            = paymentData.term || (data.config && data.config.currentTerm) || "1st Term";
 
     paymentData.arrearsDeducted = arrearsDeducted;
     paymentData.termFeePaid     = termFeePaid;
     paymentData.otherFeesPaid   = otherFeesPaid;
-    paymentData.studentName     = `${student.firstName} ${student.lastName}`;
+    paymentData.studentName     = `${student.firstName} ${student.lastName}`.trim();
     paymentData.studentClass    = student.currentClass;
     paymentData.studentRegNo    = student.regNo;
     paymentData.section         = student.section || (getSectionByClass(student.currentClass)||{id:"primary"}).id;
+    paymentData._pendingUpload  = true;
 
     data.payments.unshift(paymentData);
-    this.logAction("RECORD_PAYMENT", paymentData.recordedBy || "Bursar",
-      `\u20a6${totalAmount.toLocaleString()} for ${student.firstName} ${student.lastName} (${paymentData.receiptNumber})`);
-    this.save(data);
+    this.recalculateAllStudentBalances(data);
+    const updatedStudent = (data.students || []).find(s => s.id === student.id);
+    if (updatedStudent) updatedStudent._pendingUpload = true;
+
+    const log = this._buildLog(
+      "RECORD_PAYMENT",
+      `\u20a6${totalAmount.toLocaleString()} for ${paymentData.studentName} (${paymentData.receiptNumber})`
+    );
+    log.entity = "payments";
+    log.entityId = paymentData.id;
+    if (paymentData.recordedBy) log.performedBy = paymentData.recordedBy;
+    if (!data.auditLogs) data.auditLogs = [];
+    data.auditLogs.unshift(log);
+    if (data.auditLogs.length > 500) data.auditLogs.pop();
+
+    this.save(data, false);
+
+    // Direct Firestore Cloud Backend Persistence
+    const fb = (typeof window !== "undefined") ? (window.OJSchoolsFirebase || window.RichVineFirebase) : null;
+    if (fb) {
+      if (typeof fb.savePayment === "function") fb.savePayment(paymentData);
+      if (updatedStudent && typeof fb.saveStudent === "function") fb.saveStudent(updatedStudent);
+      if (typeof fb.saveLog === "function") fb.saveLog(log);
+    }
     return paymentData;
   }
 
@@ -658,17 +701,39 @@ class OJSchoolsDB {
     if (!expenseData.period)     expenseData.period     = "monthly";
     if (!expenseData.recordedBy) expenseData.recordedBy = "Bursar";
     expenseData.amount = Number(expenseData.amount) || 0;
+    expenseData.updatedAt = new Date().toISOString();
+    expenseData._pendingUpload = true;
 
     const idx = data.expenses.findIndex(e => e.id === expenseData.id);
+    let savedExp = null;
+    let action = "LOG_EXPENSE";
+    let details = `Logged: ${expenseData.title} (\u20a6${expenseData.amount.toLocaleString()}) under ${expenseData.section}`;
     if (idx >= 0) {
       data.expenses[idx] = { ...data.expenses[idx], ...expenseData };
-      this.logAction("UPDATE_EXPENSE","Bursar",`Updated expense: ${expenseData.title}`);
+      savedExp = data.expenses[idx];
+      action = "UPDATE_EXPENSE";
+      details = `Updated expense: ${savedExp.title}`;
     } else {
+      if (!expenseData.createdAt) expenseData.createdAt = new Date().toISOString();
       data.expenses.unshift(expenseData);
-      this.logAction("LOG_EXPENSE","Bursar",`Logged: ${expenseData.title} (\u20a6${expenseData.amount.toLocaleString()}) under ${expenseData.account}`);
+      savedExp = expenseData;
     }
-    this.save(data);
-    return expenseData;
+
+    const log = this._buildLog(action, details);
+    log.entity = "expenses";
+    log.entityId = savedExp.id;
+    if (!data.auditLogs) data.auditLogs = [];
+    data.auditLogs.unshift(log);
+    if (data.auditLogs.length > 500) data.auditLogs.pop();
+
+    this.save(data, false);
+
+    const fb = (typeof window !== "undefined") ? (window.OJSchoolsFirebase || window.RichVineFirebase) : null;
+    if (fb) {
+      if (typeof fb.saveExpense === "function") fb.saveExpense(savedExp);
+      if (typeof fb.saveLog === "function") fb.saveLog(log);
+    }
+    return savedExp;
   }
 
   static deleteExpense(expenseId) {
@@ -706,8 +771,17 @@ class OJSchoolsDB {
     const stu  = data.students.find(s => s.id === studentId);
     if (!stu) return null;
     stu.clearanceStatus = forceStatus || (stu.clearanceStatus === "Cleared" ? "Pending" : "Cleared");
-    this.logAction("TOGGLE_CLEARANCE","Admin",`${stu.firstName} ${stu.lastName} => ${stu.clearanceStatus}`);
-    this.save(data);
+    stu.updatedAt = new Date().toISOString();
+    stu._pendingUpload = true;
+    const log = this._buildLog("TOGGLE_CLEARANCE", `${stu.firstName} ${stu.lastName} => ${stu.clearanceStatus}`);
+    if (!data.auditLogs) data.auditLogs = [];
+    data.auditLogs.unshift(log);
+    this.save(data, false);
+    const fb = (typeof window !== "undefined") ? (window.OJSchoolsFirebase || window.RichVineFirebase) : null;
+    if (fb) {
+      if (typeof fb.saveStudent === "function") fb.saveStudent(stu);
+      if (typeof fb.saveLog === "function") fb.saveLog(log);
+    }
     return stu;
   }
 

@@ -55,10 +55,10 @@
     .quick-btn:hover { background: #0a192f; color: #fff; border-color: #0a192f; }
   </style>
 </head>
-<body class="min-h-screen flex items-center justify-center relative overflow-hidden bg-slate-900 p-4">
+<body class="min-h-screen flex flex-col items-center justify-center relative overflow-x-hidden overflow-y-auto bg-slate-900 p-4">
 
   <!-- Background -->
-  <div class="fixed inset-0 z-0">
+  <div class="fixed inset-0 z-0 overflow-hidden pointer-events-none">
     <img src="https://images.unsplash.com/photo-1562774053-701939374585?auto=format&fit=crop&w=1920&q=80"
          alt="OJ Schools Campus" class="w-full h-full object-cover brightness-[0.25]">
     <div class="absolute inset-0 bg-gradient-to-br from-navy-950/95 via-slate-900/90 to-navy-900/85" style="background: linear-gradient(135deg, rgba(5,12,24,.97) 0%, rgba(10,25,47,.93) 60%, rgba(15,39,68,.85) 100%)"></div>
@@ -70,7 +70,7 @@
   </div>
 
   <!-- Main container -->
-  <div class="relative z-10 w-full max-w-[420px] my-8">
+  <div class="relative z-10 w-full max-w-[420px] my-auto py-6">
 
     <!-- Back link + clock -->
     <div class="flex justify-between items-center mb-5 text-xs">

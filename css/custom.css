@@ -94,7 +94,8 @@
 html {
   -webkit-text-size-adjust: 100%;
   text-rendering: optimizeLegibility;
-  height: 100%;
+  height: auto;
+  min-height: 100%;
 }
 
 body {
@@ -103,6 +104,7 @@ body {
   color: var(--oj-gray-800);
   line-height: 1.5;
   min-height: 100%;
+  overflow-x: clip;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   -webkit-overflow-scrolling: touch;
@@ -248,14 +250,17 @@ button, input, select, textarea, a, .mob-nav-btn, .mob-action-card, .btn-icon, .
     touch-action: pan-y !important;
     overscroll-behavior-y: contain !important;
   }
-  .modal-box > form,
-  .modal-box form {
+  .modal-box > form {
     display: flex !important;
     flex-direction: column !important;
     flex: 1 1 auto !important;
     min-height: 0 !important;
     overflow: hidden !important;
-    height: 100% !important;
+  }
+  .modal-body > form {
+    display: block !important;
+    height: auto !important;
+    overflow: visible !important;
   }
   @keyframes modalSheetSlideUp {
     from { transform: translateY(100%); }
@@ -330,7 +335,7 @@ button, input, select, textarea, a, .mob-nav-btn, .mob-action-card, .btn-icon, .
   max-width: 100% !important;
   min-width: 0 !important;
   overflow-x: auto !important;
-  overflow-y: hidden !important;
+  overflow-y: visible;
   -webkit-overflow-scrolling: touch !important;
   touch-action: pan-x pan-y !important;
   overscroll-behavior-x: contain !important;
@@ -360,6 +365,9 @@ button, input, select, textarea, a, .mob-nav-btn, .mob-action-card, .btn-icon, .
 #sidebar > nav {
   scrollbar-width: thin;
   scrollbar-color: rgba(255, 255, 255, 0.28) rgba(255, 255, 255, 0.04);
+  touch-action: pan-y !important;
+  -webkit-overflow-scrolling: touch !important;
+  overscroll-behavior-y: contain !important;
 }
 #sidebar > nav::-webkit-scrollbar {
   width: 5px;

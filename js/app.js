@@ -57,7 +57,12 @@ const OJSchoolsApp = (() => {
     });
   }
 
-  // ── Toast Notifications ──────────────────────────────────────────────────────
+  // ── Toast Notifications & DOM Helpers ────────────────────────────────────────
+  function _setText(id, val) {
+    const el = document.getElementById(id);
+    if (el) el.textContent = val;
+  }
+
   function showToast(message, type = "default", duration = 3500) {
     const toast = document.getElementById("toast-notification");
     const text  = document.getElementById("toast-text");
@@ -69,6 +74,14 @@ const OJSchoolsApp = (() => {
     else if (type === "warning") toast.classList.add("toast-warning");
     clearTimeout(toast._timer);
     toast._timer = setTimeout(() => toast.classList.remove("show"), duration);
+  }
+
+  function showAlert(message, type = "warning", duration = 3500) {
+    showToast(message, type, duration);
+  }
+
+  function showConfirm(message, onYes, onNo) {
+    return showConfirmModal(message, onYes, onNo);
   }
 
   // ── Mobile Drawer Navigation ─────────────────────────────────────────────────
@@ -1290,8 +1303,7 @@ const OJSchoolsApp = (() => {
 
     try {
       OJSchoolsDB.saveStudent(studentData);
-      const modal = document.getElementById("modal-enroll");
-      if (modal) modal.classList.add("hidden");
+      closeModal("modal-enroll");
       showToast(`${firstName} ${lastName} ${editId ? "updated" : "enrolled"} successfully.`, "success");
       loadLearners();
       loadDashboard();
@@ -1546,8 +1558,7 @@ const OJSchoolsApp = (() => {
       };
 
       const saved = OJSchoolsDB.savePayment(paymentData);
-      const modal = document.getElementById("modal-payment");
-      if (modal) modal.classList.add("hidden");
+      closeModal("modal-payment");
 
       showToast(`Payment of ${currency(totalAmount)} recorded! Receipt: ${saved.receiptNumber}`, "success", 5000);
       loadPayments();
@@ -1896,6 +1907,9 @@ const OJSchoolsApp = (() => {
     updateFilterClassOptions("debtors-filter-class");
     setupSidebarScrollEngine();
     setupMobileGestures();
+    window.addEventListener("resize", () => {
+      if (window.innerWidth > 1024) closeMobileSidebar();
+    });
     loadDashboard();
     switchTab("dashboard");
   }
